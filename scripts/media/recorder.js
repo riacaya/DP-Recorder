@@ -182,12 +182,20 @@
     if (saved === "auto" || saved === "internet" || saved === "lan") connMode = saved;
   } catch (_) {}
 
+  const applyConnModeRows = () => {
+    const codeRow = $("[data-code-row]");
+    const lanRow = $("[data-lan-row]");
+    if (codeRow) codeRow.hidden = connMode === "lan" && !!lanBridge();
+    if (lanRow) lanRow.hidden = connMode === "internet" || !lanBridge();
+  };
+
   const saveConnMode = (mode) => {
     connMode = mode;
     try { localStorage.setItem(CONN_MODE_KEY, mode); } catch (_) {}
     $$("[data-conn-mode] button").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.value === mode);
     });
+    applyConnModeRows();
   };
 
   // Hasil bridge bisa boolean (Android) atau Promise (WebView2 Windows).
@@ -388,7 +396,7 @@
   $$("[data-conn-mode] button").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.value === connMode);
   });
-  if (!lanBridge()) $$("[data-lan-row]").forEach((row) => { row.hidden = true; });
+  applyConnModeRows();
   $("[data-lan-connect]")?.addEventListener("click", () => {
     const bridge = lanBridge();
     const host = $("[data-lan-host]")?.value.trim() || "";

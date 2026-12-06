@@ -417,7 +417,15 @@
           <button class="sheet-close" data-mic-sheet-close type="button" aria-label="Tutup">×</button>
         </div>
         <div class="seg-row">
-          <span class="seg-label">Masukkan kode kamera</span>
+          <span class="seg-label">Mode koneksi</span>
+          <div class="seg" data-conn-mode>
+            <button data-value="auto" type="button">Otomatis</button>
+            <button data-value="internet" class="is-active" type="button">Internet</button>
+            <button data-value="lan" type="button">LAN</button>
+          </div>
+        </div>
+        <div class="seg-row" data-code-row>
+          <span class="seg-label">Kode PeerJS</span>
           <div class="room-row">
             <input id="room-input" data-room-input placeholder="X7Q2M9" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false">
           </div>
@@ -428,19 +436,11 @@
             </button>
           </div>
         </div>
-        <div class="seg-row">
-          <span class="seg-label">Mode koneksi</span>
-          <div class="seg" data-conn-mode>
-            <button data-value="auto" type="button">Otomatis</button>
-            <button data-value="internet" class="is-active" type="button">Internet</button>
-            <button data-value="lan" type="button">LAN</button>
-          </div>
-        </div>
         <div class="seg-row" data-lan-row>
           <span class="seg-label">Host LAN (IP kamera)</span>
           <div class="room-row">
             <input id="lan-host" data-lan-host placeholder="192.168.1.10" inputmode="decimal" autocomplete="off">
-            <button data-lan-connect type="button">Sambung</button>
+            <button data-lan-connect type="button">Hubungkan</button>
           </div>
         </div>
         <div class="seg-row">
