@@ -1369,6 +1369,13 @@
   let activeSheet = null;
   const openSheet = (target) => {
     if (!target) return;
+    // Hanya satu panel kamera terbuka pada satu waktu.
+    [settingsSheet, roomSheet, statusSheet].forEach((sheet) => {
+      if (!sheet || sheet === target) return;
+      sheet.classList.remove("is-open");
+      sheet.inert = true;
+      sheet.setAttribute("aria-hidden", "true");
+    });
     activeSheet = target;
     target.inert = false;
     target.removeAttribute("aria-hidden");
@@ -1388,7 +1395,11 @@
   $("[data-sheet-close]").addEventListener("click", closeSheet);
   $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
   $("[data-room-close]")?.addEventListener("click", closeSheet);
-  $("[data-status-open]")?.addEventListener("click", () => { openSheet(statusSheet); void refreshConnectionDetails(); });
+  $("[data-status-open]")?.addEventListener("click", () => {
+    closeSheet();
+    openSheet(statusSheet);
+    void refreshConnectionDetails();
+  });
   $("[data-status-close]")?.addEventListener("click", closeSheet);
   sheetBackdrop.addEventListener("click", closeSheet);
 
