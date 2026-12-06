@@ -508,7 +508,7 @@
 
     if (live) {
       title.textContent = "Mikrofon aktif";
-      sub.textContent = "Suara HP ini akan dikirim ke HP kamera.";
+      sub.textContent = "";
       status.textContent = "Mikrofon aktif";
     } else if (state === "muted") {
       title.textContent = "Mikrofon dibisukan";
