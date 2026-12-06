@@ -98,6 +98,50 @@
     if (document.visibilityState === "visible") void refreshPermissions();
   });
 
+  /* Jalur koneksi WebRTC: langsung (P2P) atau lewat TURN. */
+  const detectConnectionPath = async (pc) => {
+    if (!pc?.getStats) return "";
+    try {
+      const stats = await pc.getStats();
+      const candidates = new Map();
+      let pairId = "";
+      stats.forEach((report) => {
+        if (report.type === "local-candidate" || report.type === "remote-candidate") {
+          candidates.set(report.id, report);
+        }
+        if (report.type === "transport" && report.selectedCandidatePairId) {
+          pairId = report.selectedCandidatePairId;
+        }
+      });
+      let pair = pairId ? stats.get(pairId) : null;
+      if (!pair) {
+        stats.forEach((report) => {
+          if (report.type === "candidate-pair" && report.state === "succeeded" && (report.nominated || report.selected)) pair = report;
+        });
+      }
+      if (!pair) return "";
+      const local = candidates.get(pair.localCandidateId);
+      const remote = candidates.get(pair.remoteCandidateId);
+      const relay = [local, remote].some((candidate) => candidate?.candidateType === "relay");
+      return relay ? "WebRTC / TURN" : "WebRTC";
+    } catch (_) {
+      return "";
+    }
+  };
+
+  const setPathLabel = (selector, text) => {
+    const el = $(selector);
+    if (el) el.textContent = text;
+  };
+
+  const refreshPath = (pc, selector) => {
+    const update = () => {
+      void detectConnectionPath(pc).then((path) => { if (path) setPathLabel(selector, path); });
+    };
+    update();
+    setTimeout(update, 2000);
+  };
+
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
   /* ------------------------------------------------------------------ */
@@ -378,6 +422,7 @@
       if (micCall !== call) return;
       setMicConnection("connected");
       setMicLog("");
+      refreshPath(call.peerConnection, "[data-mic-path]");
     });
     call.on("close", () => {
       if (micCall !== call) return;
@@ -483,6 +528,7 @@
           }
           setCameraMicConnected(true);
           setCameraLog("");
+          refreshPath(call.peerConnection, "[data-cam-path]");
           setTimeout(() => { void estimateAndApplyOffset(); }, 1500);
         });
         call.on("close", () => {
