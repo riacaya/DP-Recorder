@@ -59,8 +59,8 @@
   /* ------------------------------------------------------------------ */
   const CAMERA_PEER_ID = "rc-camera-99";
   const MIC_PEER_ID = "rc-mic-99";
-  // Server ICE mengikuti konfigurasi CallMe (STUN + TURN) agar koneksi tetap
-  // jalan ketika HP dan PC berada di jaringan yang berbeda.
+  // STUN + TURN agar koneksi tetap jalan ketika HP dan PC berada di
+  // jaringan yang berbeda.
   const PEER_OPTIONS = {
     debug: 1,
     config: {
