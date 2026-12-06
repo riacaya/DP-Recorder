@@ -71,7 +71,7 @@ namespace DualPhoneRecorderShell
         public string available() { return "true"; }
         public string startServer() { return _form.StartServer(); }
         public string send(string message) { return _form.SendToPeer(message) ? "true" : "false"; }
-        public string discover() { return "true"; }
+        public string discover() { return _form.Discover(); }
         public string connect(string host, int port) { return _form.ConnectPeer(host, port) ? "true" : "false"; }
         public string stop() { _form.StopLan(); return "true"; }
     }
@@ -81,6 +81,7 @@ namespace DualPhoneRecorderShell
         private readonly WebView2 _web;
         private LanServer _lan;
         private MdnsResponder _mdns;
+        private MdnsDiscovery _discovery;
         private ClientWebSocket _client;
 
         public MainForm()
@@ -199,6 +200,24 @@ namespace DualPhoneRecorderShell
             return false;
         }
 
+        public string Discover()
+        {
+            try
+            {
+                if (_discovery == null)
+                {
+                    _discovery = new MdnsDiscovery(delegate (string ip, int port) { ConnectPeer(ip, port); });
+                }
+                _discovery.Start();
+                return "true";
+            }
+            catch (Exception ex)
+            {
+                Program.Log("discover gagal: " + ex.Message);
+                return "false";
+            }
+        }
+
         public bool ConnectPeer(string host, int port)
         {
             try
@@ -240,6 +259,8 @@ namespace DualPhoneRecorderShell
             _lan = null;
             try { if (_mdns != null) _mdns.Stop(); } catch { }
             _mdns = null;
+            try { if (_discovery != null) _discovery.Stop(); } catch { }
+            _discovery = null;
             try { if (_client != null) _client.Dispose(); } catch { }
             _client = null;
         }
@@ -261,7 +282,7 @@ namespace DualPhoneRecorderShell
             catch (Exception ex) { Program.Log("post gagal: " + ex.Message); }
         }
 
-        private static string LocalIp()
+        internal static string LocalIp()
         {
             try
             {
@@ -708,6 +729,176 @@ namespace DualPhoneRecorderShell
             }
             list.Add(0);
             return list.ToArray();
+        }
+    }
+
+    /// <summary>
+    /// Query mDNS untuk menemukan layanan _dprecorder._tcp milik HP kamera
+    /// (APK Android mengiklankannya lewat NsdManager).
+    /// </summary>
+    internal class MdnsDiscovery
+    {
+        private const string ServiceType = "_dprecorder._tcp.local";
+        private static readonly IPAddress Multicast = IPAddress.Parse("224.0.0.251");
+        private readonly Action<string, int> _onFound;
+        private UdpClient _udp;
+        private Thread _thread;
+        private volatile bool _running;
+
+        public MdnsDiscovery(Action<string, int> onFound) { _onFound = onFound; }
+
+        public void Start()
+        {
+            if (_running) return;
+            _udp = new UdpClient();
+            _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            _udp.ExclusiveAddressUse = false;
+            _udp.Client.Bind(new IPEndPoint(IPAddress.Any, 5353));
+            string ip = MainForm.LocalIp();
+            try { _udp.JoinMulticastGroup(Multicast, IPAddress.Parse(ip)); }
+            catch { _udp.JoinMulticastGroup(Multicast); }
+            try
+            {
+                _udp.Client.SetSocketOption(
+                    SocketOptionLevel.IP,
+                    SocketOptionName.MulticastInterface,
+                    IPAddress.Parse(ip).GetAddressBytes());
+            }
+            catch { }
+            _udp.Client.ReceiveTimeout = 1000;
+            _running = true;
+            _thread = new Thread(Loop);
+            _thread.IsBackground = true;
+            _thread.Start();
+            Program.Log("mDNS cari: " + ServiceType);
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try { _udp.Close(); } catch { }
+            _udp = null;
+        }
+
+        private void Loop()
+        {
+            var remote = new IPEndPoint(IPAddress.Any, 0);
+            DateTime next = DateTime.MinValue;
+            while (_running)
+            {
+                if (DateTime.UtcNow >= next)
+                {
+                    try
+                    {
+                        byte[] query = Query();
+                        _udp.Send(query, query.Length, new IPEndPoint(Multicast, 5353));
+                    }
+                    catch { }
+                    next = DateTime.UtcNow.AddSeconds(2);
+                }
+                try
+                {
+                    byte[] data = _udp.Receive(ref remote);
+                    if (data.Length < 12 || (data[2] & 0x80) == 0) continue;
+                    if (Parse(data)) return;
+                }
+                catch (SocketException) { }
+                catch { if (_running) Thread.Sleep(120); }
+            }
+        }
+
+        private static byte[] Query()
+        {
+            var packet = new List<byte> { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 };
+            foreach (string part in ServiceType.Split('.'))
+            {
+                byte[] bytes = Encoding.ASCII.GetBytes(part);
+                packet.Add((byte)bytes.Length);
+                packet.AddRange(bytes);
+            }
+            packet.Add(0);
+            packet.Add(0); packet.Add(12); // PTR
+            packet.Add(0); packet.Add(1);  // IN
+            return packet.ToArray();
+        }
+
+        private bool Parse(byte[] data)
+        {
+            int questions = (data[4] << 8) | data[5];
+            int answers = ((data[6] << 8) | data[7]) +
+                ((data[8] << 8) | data[9]) +
+                ((data[10] << 8) | data[11]);
+            int offset = 12;
+            for (int i = 0; i < questions; i++)
+            {
+                ReadName(data, ref offset);
+                offset += 4;
+                if (offset > data.Length) return false;
+            }
+            var addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string target = null;
+            int port = 0;
+            for (int i = 0; i < answers; i++)
+            {
+                if (offset + 10 > data.Length) break;
+                string name = ReadName(data, ref offset);
+                if (offset + 10 > data.Length) break;
+                int type = (data[offset] << 8) | data[offset + 1];
+                int length = (data[offset + 8] << 8) | data[offset + 9];
+                int rdata = offset + 10;
+                offset = rdata + length;
+                if (offset > data.Length) break;
+                if (type == 1 && length == 4)
+                {
+                    addresses[name] = data[rdata] + "." + data[rdata + 1] + "." +
+                        data[rdata + 2] + "." + data[rdata + 3];
+                }
+                else if (type == 33 && length >= 6)
+                {
+                    int srvPort = (data[rdata + 4] << 8) | data[rdata + 5];
+                    int targetOffset = rdata + 6;
+                    string srvTarget = ReadName(data, ref targetOffset);
+                    if (!string.IsNullOrEmpty(srvTarget))
+                    {
+                        target = srvTarget;
+                        port = srvPort;
+                    }
+                }
+            }
+            if (target == null || port <= 0 || !addresses.ContainsKey(target)) return false;
+            string ip = addresses[target];
+            Program.Log("mDNS ditemukan: " + ip + ":" + port);
+            _onFound(ip, port);
+            return true;
+        }
+
+        private static string ReadName(byte[] data, ref int offset)
+        {
+            var labels = new List<string>();
+            int position = offset;
+            bool jumped = false;
+            int jumps = 0;
+            while (position < data.Length)
+            {
+                int length = data[position];
+                if (length == 0) { position++; break; }
+                if ((length & 0xC0) == 0xC0)
+                {
+                    if (position + 1 >= data.Length) break;
+                    int pointer = ((length & 0x3F) << 8) | data[position + 1];
+                    if (!jumped) offset = position + 2;
+                    jumped = true;
+                    position = pointer;
+                    if (++jumps > 20) break;
+                    continue;
+                }
+                position++;
+                if (position + length > data.Length) break;
+                labels.Add(Encoding.ASCII.GetString(data, position, length));
+                position += length;
+            }
+            if (!jumped) offset = position;
+            return string.Join(".", labels.ToArray());
         }
     }
 }

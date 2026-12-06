@@ -22,9 +22,12 @@ windows-app\DualPhoneRecorder.exe http://127.0.0.1:4174/
 
 ## Mode LAN
 - Saat halaman kamera memilih **Mode koneksi: LAN**, shell menjalankan
-  WebSocket server di port **8765** dan menampilkan IP-nya di log kamera.
-- Di HP mic (APK Android), buka **Setting → Host LAN**, isi IP kamera
-  (mis. `192.168.0.102`), lalu tekan **Sambung**.
+  WebSocket server di port **8765**, mengiklankannya lewat mDNS
+  (`_dprecorder._tcp`), dan menampilkan IP-nya di log kamera.
+- Saat halaman mic memilih **Mode koneksi: LAN**, shell mencari layanan itu
+  lewat mDNS lalu menyambung otomatis.
+- Input **Host LAN** di pengaturan mic tetap tersedia sebagai cadangan:
+  isi IP kamera (mis. `192.168.0.102`) lalu tekan **Sambung**.
 - Kedua perangkat harus di Wi-Fi yang sama dan router tidak boleh memakai
   *AP isolation*.
 - Saat pertama dijalankan, Windows Firewall mungkin meminta izin untuk
