@@ -309,9 +309,8 @@
     } else if (message.type === "ice") {
       if (lan.pc?.remoteDescription) { try { await lan.pc.addIceCandidate(message.candidate); } catch (_) {} }
       else lan.pendingIce.push(message.candidate);
-    } else if (message.type === "record-toggle") {
-      if (recordSession) stopRecording(); else startRecording();
-      lanSend({ type: "record-state", recording: !!recordSession });
+    } else {
+      handleCameraControl(message);
     }
   };
 
@@ -323,8 +322,8 @@
     } else if (message.type === "ice") {
       if (lan.pc?.remoteDescription) { try { await lan.pc.addIceCandidate(message.candidate); } catch (_) {} }
       else lan.pendingIce.push(message.candidate);
-    } else if (message.type === "record-state") {
-      setMicRecordUi(true, Boolean(message.recording));
+    } else {
+      handleMicControl(message);
     }
   };
 
@@ -334,7 +333,8 @@
     lan.role = role;
     if (activeView === "camera" && role === "server") {
       setCameraLog("");
-      lanSend({ type: "record-state", recording: !!recordSession });
+      broadcastRecordState();
+      broadcastCaptureState();
     }
     if (activeView === "mic" && role === "client") maybeStartMicLanOffer();
   });
@@ -381,6 +381,38 @@
     try { settle(bridge.connect(host, 8765)); } catch (_) {}
     setMicLog(`Menyambung ke ${host}:8765…`);
   });
+
+  /* Kendali kamera <-> mic (dipakai jalur PeerJS dan LAN). */
+  const sendMicControl = (message) => {
+    if (lan.open && lanSend(message)) return true;
+    if (micData?.open) {
+      try { micData.send(message); return true; } catch (_) {}
+    }
+    return false;
+  };
+
+  const handleCameraControl = (message) => {
+    if (!message || typeof message !== "object") return;
+    if (message.type === "record-toggle") {
+      if (camera.settings.captureMode === "photo") return;
+      if (recordSession) stopRecording(); else startRecording();
+      broadcastCaptureState();
+    } else if (message.type === "photo-capture") {
+      takePhoto();
+    } else if (message.type === "capture-mode") {
+      setCaptureMode(message.mode, true);
+    }
+  };
+
+  const handleMicControl = (message) => {
+    if (!message || typeof message !== "object") return;
+    if (message.type === "record-state") {
+      setMicRecordUi(true, Boolean(message.recording));
+    } else if (message.type === "capture-state") {
+      setCaptureMode(message.mode, false);
+      setMicRecordUi(true, Boolean(message.recording));
+    }
+  };
 
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
@@ -579,7 +611,10 @@
     button.disabled = !enabled;
     button.classList.toggle("is-recording", recording);
     button.setAttribute("aria-pressed", String(recording));
-    button.setAttribute("aria-label", recording ? "Berhenti merekam" : "Mulai rekam");
+    button.setAttribute(
+      "aria-label",
+      camera.settings.captureMode === "photo" ? "Ambil foto" : (recording ? "Berhenti merekam" : "Mulai rekam"),
+    );
   };
 
   const ensureMicData = () => {
@@ -589,9 +624,7 @@
     if (!connection) return;
     micData = connection;
     connection.on("open", () => setMicRecordUi(true));
-    connection.on("data", (data) => {
-      if (data?.type === "record-state") setMicRecordUi(true, Boolean(data.recording));
-    });
+    connection.on("data", handleMicControl);
     connection.on("close", () => {
       if (micData !== connection) return;
       micData = null;
@@ -753,6 +786,14 @@
     lanSend({ type: "record-state", recording: !!recordSession });
   };
 
+  const broadcastCaptureState = () => {
+    const message = { type: "capture-state", mode: camera.settings.captureMode, recording: !!recordSession };
+    if (cameraData?.open) {
+      try { cameraData.send(message); } catch (_) {}
+    }
+    lanSend(message);
+  };
+
   const connectCameraPeer = async () => {
     if (activeView !== "camera" || cameraPeerStarting || cameraPeer?.open) return;
     if (!room.code) regenerateRoomCode();
@@ -794,12 +835,8 @@
       cameraPeer.on("connection", (connection) => {
         if (cameraData && cameraData !== connection) { try { cameraData.close(); } catch (_) {} }
         cameraData = connection;
-        connection.on("open", broadcastRecordState);
-        connection.on("data", (data) => {
-          if (data?.type !== "record-toggle") return;
-          if (recordSession) stopRecording(); else startRecording();
-          broadcastRecordState();
-        });
+        connection.on("open", () => { broadcastRecordState(); broadcastCaptureState(); });
+        connection.on("data", handleCameraControl);
         connection.on("close", () => { if (cameraData === connection) cameraData = null; });
         connection.on("error", () => { if (cameraData === connection) cameraData = null; });
       });
@@ -1097,9 +1134,12 @@
   });
 
   $("[data-mic-rec]")?.addEventListener("click", () => {
-    if (lan.open) { lanSend({ type: "record-toggle" }); return; }
+    const message = camera.settings.captureMode === "photo"
+      ? { type: "photo-capture" }
+      : { type: "record-toggle" };
+    if (lan.open) { lanSend(message); return; }
     if (!micData?.open) return;
-    try { micData.send({ type: "record-toggle" }); } catch (_) {}
+    try { micData.send(message); } catch (_) {}
   });
 
   $$("[data-mic-reconnect]").forEach((button) => button.addEventListener("click", () => {
@@ -1157,7 +1197,7 @@
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", theme: "senja", watermark: false },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", theme: "senja", watermark: false, captureMode: "video" },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
@@ -1260,6 +1300,82 @@
   const timerEl = $("[data-timer]");
   const timerText = $("[data-timer-text]");
   const recButton = $("[data-rec]");
+
+  const updateCaptureUi = () => {
+    const mode = camera.settings.captureMode;
+    const photo = mode === "photo";
+    $$("[data-capture]").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.capture === mode);
+    });
+    const camRec = $("[data-rec]");
+    if (camRec) {
+      camRec.classList.toggle("is-photo", photo);
+      camRec.setAttribute("aria-label", photo ? "Ambil foto" : (recordSession ? "Berhenti merekam" : "Mulai rekam"));
+    }
+    const micRec = $("[data-mic-rec]");
+    if (micRec) {
+      micRec.classList.toggle("is-photo", photo);
+      micRec.setAttribute("aria-label", photo ? "Ambil foto" : (micRecording ? "Berhenti merekam" : "Mulai rekam"));
+    }
+  };
+
+  const setCaptureMode = (mode, broadcast = false) => {
+    const value = mode === "photo" ? "photo" : "video";
+    if (camera.settings.captureMode === value) { updateCaptureUi(); return; }
+    if (recordSession) stopRecording();
+    camera.settings.captureMode = value;
+    updateCaptureUi();
+    if (broadcast) broadcastCaptureState();
+  };
+
+  $$("[data-capture]").forEach((button) => button.addEventListener("click", () => {
+    const mode = button.dataset.capture;
+    if (activeView === "camera") {
+      setCaptureMode(mode, true);
+    } else if (activeView === "mic") {
+      setCaptureMode(mode, false);
+      sendMicControl({ type: "capture-mode", mode });
+    }
+  }));
+
+  const drawCoverFrame = (ctx, source, width, height) => {
+    const sw = source.videoWidth || width;
+    const sh = source.videoHeight || height;
+    const scale = Math.max(width / sw, height / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+  };
+
+  const takePhoto = () => {
+    if (!camera.stream || video.readyState < 2) { setCameraNotice("Kamera belum siap."); return; }
+    const [width, height] = outputSize();
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    drawCoverFrame(ctx, video, width, height);
+    drawWatermark(ctx, width, height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `dual-phone-photo-${stamp}.jpg`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const flash = $("[data-cam-flash]");
+      if (flash) {
+        flash.classList.remove("is-on");
+        void flash.offsetWidth;
+        flash.classList.add("is-on");
+        setTimeout(() => flash.classList.remove("is-on"), 320);
+      }
+    }, "image/jpeg", 0.92);
+  };
 
   const formatDuration = (milliseconds) => {
     const total = Math.floor(milliseconds / 1000);
@@ -1523,6 +1639,7 @@
     if (timerText) timerText.textContent = "00:00:00";
     recButton.classList.remove("is-recording");
     broadcastRecordState();
+    updateCaptureUi();
   };
 
   const startRecording = () => {
@@ -1589,9 +1706,11 @@
       if (timerText) timerText.textContent = formatDuration(Date.now() - recordStart);
     }, 250);
     broadcastRecordState();
+    updateCaptureUi();
   };
 
   recButton.addEventListener("click", () => {
+    if (camera.settings.captureMode === "photo") { takePhoto(); return; }
     if (recordSession) { stopRecording(); return; }
     startRecording();
   });
@@ -1953,6 +2072,7 @@
   setInterval(() => { void refreshConnectionDetails(); }, 1500);
 
   renderCameraMeta();
+  updateCaptureUi();
   setMicVolume(savedFx.volume);
   setMicEcho(savedFx.echo);
   setMicReverb(savedFx.reverb);
