@@ -71,6 +71,21 @@
     .pill.is-live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 1.4s ease-in-out infinite}
 
     /* ---------- Halaman Mic ---------- */
+    .view-mic .topbar{justify-content:space-between;padding-left:12px;padding-right:12px}
+    .mic-labels{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:2px 24px 0}
+    .mic-labels .chip{padding:1px 0;border:0;background:transparent;backdrop-filter:none}
+    .mic-labels .chip svg{width:11px;height:11px;min-width:11px;fill:currentColor}
+    .mic-labels .peer-log{display:flex;align-items:flex-start;gap:5px;margin:0;max-width:100%;text-align:left}
+    .mic-labels .peer-log svg{width:11px;height:11px;min-width:11px;margin-top:1px;fill:currentColor}
+    .mic-labels .mic-sub{display:flex;align-items:center;gap:5px;margin:0;max-width:100%}
+    .mic-labels .mic-sub svg{width:11px;height:11px;min-width:11px;fill:currentColor}
+    .mic-labels .chip,
+    .mic-labels .peer-log,
+    .mic-labels .mic-sub{
+      color:var(--ink);
+      font:600 10px/1.45 ui-monospace,Consolas,monospace;
+      letter-spacing:.06em;
+    }
     .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
     .mic-orb{position:relative;display:grid;place-items:center;width:clamp(140px,24vh,196px);height:clamp(140px,24vh,196px);border-radius:50%;background:radial-gradient(circle at 32% 26%,var(--accent-soft),var(--accent-deep) 72%);color:#fff;box-shadow:0 0 0 12px color-mix(in srgb,var(--accent) 8%,transparent),0 0 70px color-mix(in srgb,var(--accent) 38%,transparent);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
@@ -256,9 +271,32 @@
     <section class="view view-mic" data-view="mic">
       <header class="topbar">
         <button class="icon-btn" data-back type="button" aria-label="Kembali">‹</button>
-        <span class="topbar-title" data-mic-state>MIC OFF</span>
-        <span class="pill" data-mic-conn><span class="dot"></span>Menunggu kamera</span>
+        <button class="icon-btn" data-mic-settings type="button" aria-label="Pengaturan mic">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M19.14 12.94a7.5 7.5 0 0 0 .06-.94 7.5 7.5 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.55-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.65 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.61.22l2.39-.96c.5.39 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.55 1.62-.94l2.39.96c.19.08.47 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+        </button>
       </header>
+      <div class="mic-labels">
+        <span class="chip">
+          <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-400q-50 0-85-35t-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35Zm0-240Zm-40 520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80Zm40-360q17 0 28.5-11.5T520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480Z"/></svg>
+          <span data-mic-state>MIC OFF</span>
+        </span>
+        <span class="chip" data-mic-conn>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+          <span data-mic-conn-text>Menunggu kamera</span>
+        </span>
+        <p class="peer-log mic-peer-log" data-mic-log hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2Zm0 4.3L19.5 19h-15L12 6.3ZM11 10v5h2v-5h-2Zm0 6v2h2v-2h-2Z"/></svg>
+          <span data-mic-log-text></span>
+        </p>
+        <p class="peer-log mic-peer-log" data-room-error hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2Zm0 4.3L19.5 19h-15L12 6.3ZM11 10v5h2v-5h-2Zm0 6v2h2v-2h-2Z"/></svg>
+          <span data-room-error-text></span>
+        </p>
+        <p class="mic-sub" data-mic-sub hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 17h2v-6h-2v6Zm1-15a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16ZM11 9h2V7h-2v2Z"/></svg>
+          <span data-mic-sub-text></span>
+        </p>
+      </div>
       <div class="mic-body">
         <div class="mic-orb-wrap">
           <button class="mic-orb" data-mic-toggle type="button" aria-pressed="false" aria-label="Bisukan mikrofon">
@@ -266,7 +304,6 @@
           </button>
           <div class="level" data-mic-level aria-hidden="true"></div>
         </div>
-        <p class="mic-sub" data-mic-sub></p>
         <div class="room-card">
           <label class="room-label" for="room-input">Masukkan kode kamera</label>
           <div class="room-row">
@@ -277,9 +314,30 @@
             <button data-room-scan type="button">Scan QR</button>
             <button data-mic-reconnect type="button">Hubungkan ulang</button>
           </div>
-          <p class="room-error" data-room-error hidden></p>
-          <p class="peer-log" data-mic-log hidden></p>
         </div>
+      </div>
+      <div class="sheet-backdrop" data-mic-sheet-backdrop></div>
+      <div class="sheet settings-panel" data-mic-sheet inert aria-hidden="true">
+        <div class="sheet-head">
+          <h2>
+            <svg class="sheet-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.5 7.5 0 0 0 .06-.94 7.5 7.5 0 0 0-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.3 7.3 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.55-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.65 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.5 7.5 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.14.24.42.34.61.22l2.39-.96c.5.39 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.55 1.62-.94l2.39.96c.19.08.47 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg>
+            Pengaturan mic
+          </h2>
+          <button class="sheet-close" data-mic-sheet-close type="button" aria-label="Tutup">×</button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Bisukan mikrofon</span>
+          <button class="switch" data-mic-mute aria-pressed="false" type="button" aria-label="Bisukan mikrofon"></button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Kode kamera</span>
+          <strong class="gps-status" data-mic-settings-code>–</strong>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Status koneksi</span>
+          <strong class="gps-status" data-mic-settings-status>Menunggu kamera</strong>
+        </div>
+        <p class="sheet-note">Pengaturan mic dan koneksi lainnya menyusul.</p>
       </div>
       <div class="scan-overlay hidden" data-scan-overlay>
         <video data-scan-video autoplay muted playsinline></video>

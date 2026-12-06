@@ -24,7 +24,7 @@
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
-    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); }
+    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); setMicSheet(false); }
     if (name !== "camera") {
       stopRecording();
       stopCameraPeer();
@@ -212,7 +212,8 @@
   const setMicLog = (text) => {
     const el = $("[data-mic-log]");
     if (!el) return;
-    el.textContent = text || "";
+    const label = $("[data-mic-log-text]", el);
+    if (label) label.textContent = text || "";
     el.hidden = !text;
   };
 
@@ -236,9 +237,9 @@
   };
 
   const setMicConnection = (state, detail = "") => {
-    const pill = $("[data-mic-conn]");
-    const cameraCell = $("[data-mic-camera]");
-    const cameraDot = $("[data-mic-camera-dot]");
+    const chip = $("[data-mic-conn]");
+    const chipText = $("[data-mic-conn-text]");
+    const settingsStatus = $("[data-mic-settings-status]");
     const labels = {
       idle: "Menunggu kamera",
       searching: "Mencari kamera…",
@@ -246,20 +247,11 @@
       offline: "Kamera belum online",
       error: "Koneksi gagal, mencoba lagi",
     };
-    if (pill) {
-      pill.textContent = "";
-      const dot = document.createElement("span");
-      dot.className = "dot";
-      const label = state === "error" && detail ? `Gagal: ${detail}` : (labels[state] || labels.idle);
-      pill.append(dot, document.createTextNode(label));
-      pill.classList.toggle("is-ok", state === "connected");
-      pill.classList.toggle("is-live", state === "searching");
-    }
-    if (cameraCell) {
-      cameraCell.textContent = state === "connected" ? "Terhubung" : (state === "searching" ? "Mencari…" : "Belum terhubung");
-    }
-    cameraDot?.classList.toggle("is-on", state === "connected");
-    cameraDot?.classList.toggle("is-off", state !== "connected");
+    const label = state === "error" && detail ? `Gagal: ${detail}` : (labels[state] || labels.idle);
+    if (chipText) chipText.textContent = label;
+    chip?.classList.toggle("is-ok", state === "connected");
+    chip?.classList.toggle("is-live", state === "searching");
+    if (settingsStatus) settingsStatus.textContent = label;
   };
 
   const setCameraMicConnected = (connected) => {
@@ -504,23 +496,24 @@
     const level = $("[data-mic-level]");
     const stateLabel = $("[data-mic-state]");
     const sub = $("[data-mic-sub]");
+    const subText = $("[data-mic-sub-text]");
+    const muteSwitch = $("[data-mic-mute]");
     const live = state === "live";
 
     orb.classList.toggle("is-muted", state !== "live" && state !== "denied");
     orb.classList.toggle("is-denied", state === "denied");
+    orb.setAttribute("aria-pressed", String(state === "muted"));
     level.classList.toggle("is-live", live);
     level.classList.toggle("is-paused", !live);
     if (stateLabel) stateLabel.textContent = live ? "MIC ON" : "MIC OFF";
+    muteSwitch?.setAttribute("aria-pressed", String(state === "muted"));
 
-    if (live) {
-      sub.textContent = "";
-    } else if (state === "muted") {
-      sub.textContent = "Ketuk ikon mikrofon untuk mengaktifkan lagi.";
-    } else if (state === "denied") {
-      sub.textContent = detail;
-    } else {
-      sub.textContent = "Menyiapkan akses mikrofon…";
-    }
+    const hint = live ? "" :
+      state === "muted" ? "Ketuk ikon mikrofon untuk mengaktifkan lagi." :
+      state === "denied" ? detail :
+      "Menyiapkan akses mikrofon…";
+    if (subText) subText.textContent = hint;
+    if (sub) sub.hidden = !hint;
   };
 
   const stopMic = () => {
@@ -1139,7 +1132,7 @@
   /* Kode ruang & QR. */
   const renderRoomUi = () => {
     $$("[data-room-code], [data-room-chip]").forEach((el) => { el.textContent = room.code || "------"; });
-    $$("[data-mic-room]").forEach((el) => { el.textContent = room.code || "–"; });
+    $$("[data-mic-settings-code]").forEach((el) => { el.textContent = room.code || "–"; });
     const container = $("[data-room-qr]");
     if (!container || !room.code || !window.qrcode) return;
     try {
@@ -1182,7 +1175,8 @@
 
   const setRoomError = (text) => {
     if (!roomError) return;
-    roomError.textContent = text || "";
+    const label = $("[data-room-error-text]", roomError);
+    if (label) label.textContent = text || "";
     roomError.hidden = !text;
   };
 
@@ -1211,6 +1205,23 @@
     if (event.key !== "Enter") return;
     event.preventDefault();
     applyRoomCode(roomInput.value);
+  });
+
+  /* Panel pengaturan mic. */
+  const micSheet = $("[data-mic-sheet]");
+  const micSheetBackdrop = $("[data-mic-sheet-backdrop]");
+  const setMicSheet = (open) => {
+    if (!micSheet) return;
+    micSheet.classList.toggle("is-open", open);
+    micSheetBackdrop?.classList.toggle("is-open", open);
+    micSheet.inert = !open;
+    micSheet.setAttribute("aria-hidden", String(!open));
+  };
+  $("[data-mic-settings]")?.addEventListener("click", () => setMicSheet(true));
+  $("[data-mic-sheet-close]")?.addEventListener("click", () => setMicSheet(false));
+  micSheetBackdrop?.addEventListener("click", () => setMicSheet(false));
+  $("[data-mic-mute]")?.addEventListener("click", () => {
+    $("[data-mic-toggle]")?.click();
   });
 
   /* Scan QR kamera: BarcodeDetector bila ada, jika tidak jsQR. */
