@@ -52,16 +52,19 @@
   <main>
     <section>
       <h2><span class="num">1</span>Pilih peran</h2>
-      <p>Buka aplikasi di dua HP. Satu HP memilih <b>Mode Kamera</b> (merekam video), satu lagi <b>Mode Microphone</b> (jadi mic eksternal).</p>
+      <p>Buka aplikasi di dua HP (atau HP + PC). Satu perangkat memilih <b>Mode Kamera</b> (merekam video), satu lagi <b>Mode Microphone</b> (jadi mic eksternal).</p>
+      <p>Bisa juga satu perangkat saja: pilih <b>Mode Kamera</b>, lalu di Setting ubah <b>Sumber audio</b> ke <b>Mic HP ini</b>.</p>
       <p>Untuk hasil terbaik, letakkan HP mic dekat sumber suara dan HP kamera di posisi yang diinginkan.</p>
     </section>
 
     <section>
-      <h2><span class="num">2</span>Hubungkan kedua HP</h2>
+      <h2><span class="num">2</span>Hubungkan perangkat</h2>
       <ul>
-        <li>Di HP kamera, buka ikon <span class="tag">QR</span> di bar bawah lalu scan dengan HP mic.</li>
-        <li>Atau ketik kode kamera di panel <b>Setting</b> HP mic, lalu tekan <b>Hubungkan</b>.</li>
-        <li>Kedua HP akan tersambung langsung lewat WebRTC (atau TURN jika jaringan memblokir koneksi langsung).</li>
+        <li><b>Internet:</b> di HP mic buka <b>Setting → Kode PeerJS</b>, masukkan kode kamera, lalu tekan <b>Hubungkan</b>. Atau scan ikon <span class="tag">QR</span> di bar bawah HP kamera.</li>
+        <li><b>LAN:</b> kedua perangkat di Wi-Fi yang sama. HP kamera: <b>Mode koneksi → LAN</b> (QR ikut memuat IP:port). HP mic: <b>Mode koneksi → LAN</b>, tunggu pencarian otomatis atau isi IP di <b>Host LAN</b> lalu tekan Hubungkan.</li>
+        <li><b>Otomatis:</b> coba Internet dulu, lalu LAN bila gagal.</li>
+        <li>Jalur koneksi (WebRTC / TURN / LAN) tampil di label kiri atas dan di tombol <b>Cek Status</b>.</li>
+        <li>Di browser biasa, opsi <b>Otomatis</b> dan <b>LAN</b> dinonaktifkan; keduanya hanya tersedia di APK/Windows shell.</li>
       </ul>
     </section>
 
@@ -70,20 +73,26 @@
       <ul>
         <li><b>Flip</b> untuk ganti kamera depan/belakang.</li>
         <li><b>Rasio</b> hanya memangkas area kamera; potret/lanskap mengikuti posisi HP.</li>
-        <li><b>Resolusi</b>, FPS, format, dan bitrate audio diatur di panel Setting.</li>
-        <li>Watermark waktu + kota bisa diaktifkan dari Setting.</li>
+        <li><b>Sumber audio</b>: Mic lawan (dari HP mic) atau Mic HP ini.</li>
+        <li><b>Resolusi</b>, FPS, format, bitrate audio, offset, theme, dan watermark diatur di panel Setting.</li>
+        <li><b>Cek Status</b> menampilkan detail koneksi; <b>Rekaman Lokal</b> untuk file yang belum tersalin ke folder tujuan.</li>
       </ul>
     </section>
 
     <section>
-      <h2><span class="num">4</span>Rekam</h2>
-      <p>Tekan tombol merah di HP kamera, atau tombol rekam di HP mic untuk mengendalikan kamera dari jarak jauh. Tekan sekali lagi untuk berhenti; file otomatis diunduh.</p>
-      <p>Audio diambil dari HP mic, video dari HP kamera.</p>
+      <h2><span class="num">4</span>Rekam video atau foto</h2>
+      <p>Pilih <b>Video</b> atau <b>Foto</b> pada switch di atas tombol rekam.</p>
+      <ul>
+        <li><b>Video:</b> tekan tombol merah untuk mulai/berhenti.</li>
+        <li><b>Foto:</b> tombol berubah putih; sekali tekan menyimpan satu foto.</li>
+        <li>Dari HP mic, tombol rekam mengendalikan kamera dari jauh sesuai mode yang aktif.</li>
+      </ul>
+      <p>Hasil disimpan ke <b>Download/DPR</b> di Android dan <b>Downloads\DPR</b> di Windows.</p>
     </section>
 
     <section>
       <h2><span class="num">5</span>Efek suara mic</h2>
-      <p>Di panel Setting HP mic: atur <b>Volume mic</b>, <b>Echo</b>, dan <b>Reverb</b>. Pilihanmu tersimpan otomatis.</p>
+      <p>Di panel Setting HP mic: atur <b>Volume mic</b>, <b>Echo</b>, dan <b>Reverb</b> lewat slider 0–100%. Pilihanmu tersimpan otomatis.</p>
     </section>
 
     <section>
@@ -93,13 +102,16 @@
         <li>Wajib HTTPS (halaman GitHub Pages sudah aman).</li>
         <li>Jangan biarkan layar mati saat merekam; WebView/HP bisa menghentikan kamera.</li>
         <li>Satu kode ruang untuk satu pasangan HP.</li>
+        <li>Untuk LAN: matikan AP isolation di router dan izinkan firewall Windows.</li>
       </ul>
       <div class="note"><b>Catatan:</b> watermark lokasi memakai GPS. Deteksi BTS tidak tersedia di browser.</div>
     </section>
 
     <section>
-      <h2><span class="num">7</span>Pasang sebagai APK</h2>
-      <p>Buka <a href="download/">halaman unduhan</a>, simpan APK, lalu instal di HP Android. Setelah terpasang, scan QR akan langsung membuka aplikasi.</p>
+      <h2><span class="num">7</span>Pasang aplikasi</h2>
+      <p><b>Android:</b> tekan <b>Install APK</b> di halaman depan, atau buka <a href="download/">halaman unduhan</a>. Setelah terpasang, scan QR langsung membuka aplikasi.</p>
+      <p><b>Windows:</b> tekan <b>Install Windows</b>, ekstrak ZIP, lalu klik kanan <code>PASANG.ps1</code> → <i>Run with PowerShell</i>. Shortcut desktop dengan ikon logo dibuat otomatis.</p>
+      <p>Tombol instal disembunyikan di perangkat yang aplikasinya sudah terpasang.</p>
     </section>
   </main>
 
