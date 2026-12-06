@@ -24,14 +24,18 @@
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
-    if (name !== "mic") { stopMicPeer(); stopMic(); }
+    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); }
     if (name !== "camera") {
       stopRecording();
       stopCameraPeer();
       stopCamera();
       closeSheet();
     }
-    if (name === "mic") void startMic();
+    if (name === "mic") {
+      const input = $("[data-room-input]");
+      if (input && !input.value && room.code) input.value = room.code;
+      void startMic();
+    }
     if (name === "camera") { void startCamera(); void connectCameraPeer(); }
   };
 
@@ -57,8 +61,53 @@
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
   /* ------------------------------------------------------------------ */
-  const CAMERA_PEER_ID = "rc-camera-99";
-  const MIC_PEER_ID = "rc-mic-99";
+  // Kode ruang acak per sesi: ID kamera diturunkan dari kode ini sehingga
+  // banyak pasangan perangkat bisa berjalan bersamaan tanpa tabrakan ID.
+  const ROOM_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const ROOM_CODE_LENGTH = 6;
+  const ROOM_STORAGE_KEY = "dpr-room-code";
+  const ROOM_PARAM = "cam";
+  const room = { code: "" };
+
+  const randomCode = (length) => {
+    const values = new Uint32Array(length);
+    if (window.crypto?.getRandomValues) {
+      window.crypto.getRandomValues(values);
+    } else {
+      for (let index = 0; index < length; index++) values[index] = Math.floor(Math.random() * 0xffffffff);
+    }
+    return Array.from(values, (value) => ROOM_ALPHABET[value % ROOM_ALPHABET.length]).join("");
+  };
+
+  const saveRoomCode = (code) => {
+    try { sessionStorage.setItem(ROOM_STORAGE_KEY, code); } catch (_) {}
+  };
+
+  const loadRoomCode = () => {
+    try { return normalizeRoomCode(sessionStorage.getItem(ROOM_STORAGE_KEY)); } catch (_) { return ""; }
+  };
+
+  const normalizeRoomCode = (value) => {
+    let text = String(value || "").trim();
+    if (!text) return "";
+    try {
+      const url = new URL(text);
+      const fromUrl = url.searchParams.get(ROOM_PARAM);
+      if (fromUrl) text = fromUrl;
+    } catch (_) {}
+    const cleaned = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const full = cleaned.match(/DPRCAM([2-9A-HJ-NP-Z]{6})/);
+    if (full) return full[1];
+    if (new RegExp(`^[${ROOM_ALPHABET}]{${ROOM_CODE_LENGTH}}$`).test(cleaned)) return cleaned;
+    return "";
+  };
+
+  const cameraPeerIdFor = (code) => `dpr-cam-${code}`;
+  // Bagian acak per upaya koneksi mencegah dua HP mic berebut ID yang sama.
+  const micPeerIdFor = (code) => `dpr-mic-${code}-${randomCode(4)}`;
+  const roomMicUrl = () => `${location.origin}${location.pathname}?${ROOM_PARAM}=${room.code}`;
+
+  room.code = loadRoomCode();
   // STUN + TURN agar koneksi tetap jalan ketika HP dan PC berada di
   // jaringan yang berbeda.
   const PEER_OPTIONS = {
@@ -223,7 +272,7 @@
     if (!micPeer?.open || !mic.stream || activeView !== "mic" || micCall) return;
     setMicConnection("searching");
     let call = null;
-    try { call = micPeer.call(CAMERA_PEER_ID, mic.stream); } catch (_) {}
+    try { call = micPeer.call(cameraPeerIdFor(room.code), mic.stream); } catch (_) {}
     if (!call) {
       setMicConnection("offline");
       scheduleMicRetry();
@@ -250,10 +299,15 @@
 
   const connectMicPeer = async () => {
     if (!mic.stream || activeView !== "mic" || micPeerStarting || micCall) return;
+    if (!room.code) {
+      setMicConnection("idle");
+      setMicLog("Masukkan kode kamera dulu.");
+      return;
+    }
     if (micPeer?.open) { placeMicCall(); return; }
     micPeerStarting = true;
     try {
-      micPeer = await createPeer(MIC_PEER_ID);
+      micPeer = await createPeer(micPeerIdFor(room.code));
       micPeerStarting = false;
       micPeer.on("error", (error) => {
         if (error?.type === "peer-unavailable") {
@@ -264,7 +318,7 @@
           try { micPeer?.destroy(); } catch (_) {}
           micPeer = null;
           setMicConnection("error", "unavailable-id");
-          setMicLog("ID rc-mic-99 sedang dipakai; menunggu server melepas…");
+          setMicLog("ID mic sesi ini bentrok; mencoba ID baru…");
           scheduleMicRetry(4000);
         }
       });
@@ -306,9 +360,10 @@
 
   const connectCameraPeer = async () => {
     if (activeView !== "camera" || cameraPeerStarting || cameraPeer?.open) return;
+    if (!room.code) regenerateRoomCode();
     cameraPeerStarting = true;
     try {
-      cameraPeer = await createPeer(CAMERA_PEER_ID);
+      cameraPeer = await createPeer(cameraPeerIdFor(room.code));
       cameraPeerStarting = false;
       cameraPeer.on("call", (call) => {
         // Hanya satu panggilan aktif: tutup sisa percobaan sebelumnya.
@@ -343,8 +398,9 @@
         if (error?.type === "unavailable-id") {
           try { cameraPeer?.destroy(); } catch (_) {}
           cameraPeer = null;
-          setCameraLog("ID rc-camera-99 sedang dipakai; menunggu server melepas…");
-          scheduleCameraRetry(4000);
+          regenerateRoomCode();
+          setCameraLog("Kode ruang sedang dipakai; kode baru dibuat.");
+          scheduleCameraRetry(800);
         }
       });
       cameraPeer.on("disconnected", () => {
@@ -359,6 +415,7 @@
   };
 
   window.addEventListener("pagehide", () => {
+    stopScan();
     stopMicPeer();
     stopCameraPeer();
   });
@@ -743,24 +800,167 @@
     startRecording();
   });
 
-  /* Sheet pengaturan. */
-  const sheet = $("[data-sheet]");
+  /* Sheet (pengaturan & ruangan). */
+  const settingsSheet = $("[data-sheet]");
+  const roomSheet = $("[data-room-sheet]");
   const sheetBackdrop = $("[data-sheet-backdrop]");
-  const openSheet = () => {
-    sheet.inert = false;
-    sheet.removeAttribute("aria-hidden");
-    sheet.classList.add("is-open");
+  let activeSheet = null;
+  const openSheet = (target) => {
+    if (!target) return;
+    activeSheet = target;
+    target.inert = false;
+    target.removeAttribute("aria-hidden");
+    target.classList.add("is-open");
     sheetBackdrop.classList.add("is-open");
   };
   const closeSheet = () => {
-    sheet.classList.remove("is-open");
+    const target = activeSheet;
+    if (!target) return;
+    activeSheet = null;
+    target.classList.remove("is-open");
     sheetBackdrop.classList.remove("is-open");
-    sheet.inert = true;
-    sheet.setAttribute("aria-hidden", "true");
+    target.inert = true;
+    target.setAttribute("aria-hidden", "true");
   };
-  $("[data-settings]").addEventListener("click", openSheet);
+  $("[data-settings]").addEventListener("click", () => openSheet(settingsSheet));
   $("[data-sheet-close]").addEventListener("click", closeSheet);
+  $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
+  $("[data-room-close]")?.addEventListener("click", closeSheet);
   sheetBackdrop.addEventListener("click", closeSheet);
+
+  /* Kode ruang & QR. */
+  const renderRoomUi = () => {
+    $$("[data-room-code], [data-room-chip]").forEach((el) => { el.textContent = room.code || "------"; });
+    $$("[data-mic-room]").forEach((el) => { el.textContent = room.code || "–"; });
+    const container = $("[data-room-qr]");
+    if (!container || !room.code || !window.qrcode) return;
+    try {
+      const qr = window.qrcode(0, "M");
+      qr.addData(roomMicUrl());
+      qr.make();
+      container.innerHTML = qr.createSvgTag(4, 2);
+    } catch (_) {
+      container.replaceChildren();
+    }
+  };
+
+  const regenerateRoomCode = () => {
+    room.code = randomCode(ROOM_CODE_LENGTH);
+    saveRoomCode(room.code);
+    renderRoomUi();
+  };
+
+  $("[data-room-copy]")?.addEventListener("click", async () => {
+    const button = $("[data-room-copy]");
+    try {
+      await navigator.clipboard.writeText(room.code);
+      button.textContent = "Tersalin";
+    } catch (_) {
+      button.textContent = "Gagal menyalin";
+    }
+    setTimeout(() => { button.textContent = "Salin kode"; }, 1600);
+  });
+
+  $("[data-room-new]")?.addEventListener("click", () => {
+    regenerateRoomCode();
+    stopCameraPeer();
+    void connectCameraPeer();
+    setCameraLog("Kode baru dibuat. HP mic lama harus scan ulang.");
+  });
+
+  /* Kode ruang di halaman mic. */
+  const roomInput = $("[data-room-input]");
+  const roomError = $("[data-room-error]");
+
+  const setRoomError = (text) => {
+    if (!roomError) return;
+    roomError.textContent = text || "";
+    roomError.hidden = !text;
+  };
+
+  const applyRoomCode = (raw, connect = true) => {
+    const code = normalizeRoomCode(raw);
+    if (!code) {
+      setRoomError("Kode tidak valid. Contoh: X7Q2M9.");
+      return false;
+    }
+    setRoomError("");
+    const changed = code !== room.code;
+    room.code = code;
+    saveRoomCode(code);
+    if (roomInput) roomInput.value = code;
+    renderRoomUi();
+    if (changed) stopMicPeer();
+    if (connect) {
+      if (mic.stream) void connectMicPeer();
+      else void startMic();
+    }
+    return true;
+  };
+
+  $("[data-room-connect]")?.addEventListener("click", () => applyRoomCode(roomInput?.value || ""));
+  roomInput?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    applyRoomCode(roomInput.value);
+  });
+
+  /* Scan QR kamera (butuh BarcodeDetector). */
+  const scan = { stream: null, timer: 0, detector: null };
+  const scanOverlay = $("[data-scan-overlay]");
+  const scanVideo = $("[data-scan-video]");
+  const scanText = $("[data-scan-text]");
+  const scanButton = $("[data-room-scan]");
+
+  const stopScan = () => {
+    clearTimeout(scan.timer);
+    scan.timer = 0;
+    scan.detector = null;
+    scan.stream?.getTracks().forEach((track) => track.stop());
+    scan.stream = null;
+    if (scanVideo) { scanVideo.pause?.(); scanVideo.srcObject = null; }
+    scanOverlay?.classList.add("hidden");
+  };
+
+  const startScan = async () => {
+    if (!("BarcodeDetector" in window)) {
+      setRoomError("Scan QR tidak didukung browser ini. Ketik kode manual.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setRoomError("Kamera tidak tersedia untuk scan QR.");
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ["qr_code"] });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      scan.detector = detector;
+      scan.stream = stream;
+      scanOverlay.classList.remove("hidden");
+      scanVideo.srcObject = stream;
+      await scanVideo.play().catch(() => {});
+      if (scanText) scanText.textContent = "Arahkan ke QR code di HP kamera…";
+      const tick = async () => {
+        if (!scan.detector) return;
+        try {
+          const codes = await scan.detector.detect(scanVideo);
+          const code = normalizeRoomCode(codes?.[0]?.rawValue || "");
+          if (code) { stopScan(); applyRoomCode(code); return; }
+        } catch (_) {}
+        scan.timer = setTimeout(tick, 300);
+      };
+      tick();
+    } catch (error) {
+      stopScan();
+      setRoomError(mediaErrorMessage(error));
+    }
+  };
+
+  if (scanButton) {
+    if ("BarcodeDetector" in window) scanButton.addEventListener("click", () => void startScan());
+    else scanButton.hidden = true;
+  }
+  $("[data-scan-close]")?.addEventListener("click", stopScan);
 
   $$("[data-group]").forEach((group) => {
     group.addEventListener("click", (event) => {
@@ -780,6 +980,16 @@
   });
 
   setOffsetValue(camera.settings.offset);
+  renderRoomUi();
+
+  // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
+  const initialCode = normalizeRoomCode(new URLSearchParams(location.search).get(ROOM_PARAM));
+  if (initialCode) {
+    room.code = initialCode;
+    saveRoomCode(initialCode);
+    if (roomInput) roomInput.value = initialCode;
+    showView("mic");
+  }
 
   // Format default mengikuti dukungan browser: MP4 bila tersedia, jika tidak WebM.
   if (mp4Mime()) {

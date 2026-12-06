@@ -128,6 +128,34 @@
     .offset-control input[type="range"]{width:118px;accent-color:var(--accent)}
     .offset-control output{min-width:46px;text-align:right;font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 
+    /* ---------- Ruangan: kode & QR ---------- */
+    .chip-room{color:#cfe8ff;border-color:rgba(47,155,255,.35);font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em}
+    .chip-room svg{width:12px;height:12px;fill:currentColor}
+    .room-card{width:100%;max-width:300px;margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03);text-align:left}
+    .room-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10.5px;letter-spacing:.14em;font-weight:700}
+    .room-row{display:flex;gap:7px}
+    .room-row input{flex:1;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);color:var(--ink);font:600 13px ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
+    .room-row input:focus{outline:none;border-color:var(--accent)}
+    .room-row button{padding:0 13px;border-radius:10px;background:var(--accent);color:#04121f;font-size:12px;font-weight:750;white-space:nowrap}
+    .room-actions{display:flex;gap:7px;margin-top:7px}
+    .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
+    .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
+    .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
+    .qr-wrap{display:grid;place-items:center;width:196px;height:196px;margin:10px auto 4px;padding:10px;border-radius:16px;background:#fff}
+    .qr-wrap svg{display:block;width:100%;height:100%}
+    .qr-code{display:block;margin:12px auto 2px;font:800 26px ui-monospace,Consolas,monospace;letter-spacing:.26em;text-align:center;text-indent:.26em;color:var(--ink)}
+    .qr-hint{margin:6px 0 12px;color:var(--muted);font-size:11.5px;text-align:center;line-height:1.5}
+    .qr-actions{display:flex;gap:8px}
+    .qr-actions button{flex:1;padding:11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12px}
+    .qr-actions button.primary{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:750}
+
+    /* ---------- Scan QR ---------- */
+    .scan-overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#000}
+    .scan-overlay video{flex:1;min-height:0;width:100%;object-fit:cover}
+    .scan-frame{position:absolute;left:50%;top:50%;width:min(62vw,260px);aspect-ratio:1;transform:translate(-50%,-56%);border:2px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+    .scan-overlay p{position:absolute;left:16px;right:16px;bottom:96px;margin:0;color:#fff;text-align:center;font-size:12.5px;line-height:1.5;text-shadow:0 1px 3px #000}
+    .scan-close{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:11px 22px;border-radius:999px;background:#fff;color:#111;font-weight:700;font-size:13px}
+
     @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
     @keyframes orb-pulse{0%{transform:scale(.96);opacity:.8}70%{transform:scale(1.12);opacity:0}100%{transform:scale(1.12);opacity:0}}
 
@@ -161,7 +189,7 @@
             <strong>MODE KAMERA</strong>
             <small>HP untuk merekam video</small>
           </span>
-          <span class="role-id">rc-camera-99</span>
+          <span class="role-id">dpr-cam-••••</span>
         </button>
         <button class="role-card role-mic" data-role="mic" type="button">
           <span class="role-icon" aria-hidden="true">
@@ -171,7 +199,7 @@
             <strong>MODE MICROPHONE</strong>
             <small>HP untuk merekam audio</small>
           </span>
-          <span class="role-id">rc-mic-99</span>
+          <span class="role-id">dpr-mic-••••</span>
         </button>
       </div>
       <p class="role-foot">Dua HP terhubung langsung lewat WebRTC</p>
@@ -196,13 +224,31 @@
         </div>
         <h2 class="mic-title" data-mic-title>Mikrofon aktif</h2>
         <p class="mic-sub" data-mic-sub>Suara HP ini akan dikirim ke HP kamera.</p>
+        <div class="room-card">
+          <label class="room-label" for="room-input">Kode kamera</label>
+          <div class="room-row">
+            <input id="room-input" data-room-input placeholder="X7Q2M9" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button data-room-connect type="button">Hubungkan</button>
+          </div>
+          <div class="room-actions">
+            <button data-room-scan type="button">Scan QR</button>
+          </div>
+          <p class="room-error" data-room-error hidden></p>
+          <p class="room-hint">Scan QR di HP kamera, atau ketik kodenya lalu Hubungkan.</p>
+        </div>
         <div class="mic-facts">
           <div class="fact"><span class="dot is-off" data-mic-dot></span><span data-mic-status>Izin mikrofon belum diberikan</span></div>
           <div class="fact"><span class="dot is-off" data-mic-camera-dot></span><span>Kamera</span><strong data-mic-camera>Belum terhubung</strong></div>
-          <div class="fact"><span class="dot is-off"></span><span>ID perangkat</span><strong>rc-mic-99</strong></div>
+          <div class="fact"><span class="dot is-off"></span><span>Kode kamera</span><strong data-mic-room>–</strong></div>
         </div>
         <button class="ghost-btn" data-mic-reconnect type="button">Hubungkan ulang</button>
         <p class="peer-log" data-mic-log hidden></p>
+      </div>
+      <div class="scan-overlay hidden" data-scan-overlay>
+        <video data-scan-video autoplay muted playsinline></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+        <p data-scan-text>Arahkan ke QR code di HP kamera…</p>
+        <button class="scan-close" data-scan-close type="button">Tutup</button>
       </div>
     </section>
 
@@ -219,6 +265,10 @@
           <button class="icon-btn" data-back type="button" aria-label="Kembali">‹</button>
           <span class="chip"><i></i>CAMERA</span>
           <span class="chip is-muted" data-cam-mic>MIC OFF</span>
+          <button class="chip chip-room" data-room-open type="button" aria-label="Kode ruang dan QR">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg>
+            <span data-room-chip>------</span>
+          </button>
           <span class="chip chip-res" data-cam-res>1080p</span>
         </div>
         <div class="cam-timer hidden" data-timer>00:00:00</div>
@@ -281,10 +331,24 @@
         </div>
         <p class="sheet-note">Rekaman menggabungkan video kamera + audio mic HP lawan, lalu diunduh sebagai file. MP4 dipakai bila browser mendukung; jika tidak, WebM.</p>
       </div>
+      <div class="sheet" data-room-sheet inert aria-hidden="true">
+        <div class="sheet-head">
+          <h2>Ruangan kamera</h2>
+          <button class="sheet-close" data-room-close type="button" aria-label="Tutup">×</button>
+        </div>
+        <div class="qr-wrap" data-room-qr></div>
+        <span class="qr-code" data-room-code>------</span>
+        <p class="qr-hint">Scan QR dari HP mic, atau ketik kode ini di halaman mic.</p>
+        <div class="qr-actions">
+          <button data-room-copy type="button">Salin kode</button>
+          <button class="primary" data-room-new type="button">Kode baru</button>
+        </div>
+      </div>
     </section>
   </div>
 
   <script src="scripts/vendor/peerjs-adapter.js"></script>
+  <script src="scripts/vendor/qrcode.js"></script>
   <script src="scripts/media/recorder.js"></script>
 </body>
 </html>
