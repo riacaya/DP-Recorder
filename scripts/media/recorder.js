@@ -503,6 +503,14 @@
   /* ------------------------------------------------------------------ */
   const mic = { stream: null, ctx: null, analyser: null, raf: 0, muted: false, request: 0, starting: false };
 
+  // Visualizer garis tipis (gaya equalizer musik): 64 garis simetris.
+  const micLevel = $("[data-mic-level]");
+  if (micLevel && !micLevel.children.length) {
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < 64; index++) fragment.appendChild(document.createElement("span"));
+    micLevel.appendChild(fragment);
+  }
+
   const updateMicUi = (state, detail = "") => {
     const orb = $("[data-mic-toggle]");
     const level = $("[data-mic-level]");
@@ -578,26 +586,26 @@
       mic.analyser = analyser;
 
       const bars = $$("[data-mic-level] span");
-      const data = new Uint8Array(analyser.fftSize);
+      const data = new Uint8Array(analyser.frequencyBinCount);
       const smoothed = new Array(bars.length).fill(0);
+      const groups = 16;
+      const half = bars.length / 2;
+      const perGroup = half / groups;
       const tick = () => {
         if (!mic.analyser) return;
-        mic.analyser.getByteTimeDomainData(data);
-        const segment = data.length / bars.length;
+        mic.analyser.getByteFrequencyData(data);
         bars.forEach((bar, index) => {
-          // Puncak waveform pada segmen bar ini. Flex center membuat bar
-          // memanjang ke atas dan ke bawah sekaligus seperti sinyal.
-          let peak = 0;
-          const start = Math.floor(index * segment);
-          const end = Math.floor((index + 1) * segment);
-          for (let i = start; i < end; i++) {
-            peak = Math.max(peak, Math.abs(data[i] - 128));
-          }
-          const target = Math.min(1, peak / 96);
+          // Spektrum dicerminkan dari tengah: rendah di tengah, tinggi di tepi.
+          const group = index < half
+            ? Math.floor(index / perGroup)
+            : groups - 1 - Math.floor((index - half) / perGroup);
+          const value = data[group] || 0;
+          const side = 1.15 - (group / (groups - 1)) * 0.6;
+          const target = Math.min(1, (value / 255) * side * 1.35);
           // Serang cepat, lepas pelan, dengan nilai pecahan agar halus.
-          const factor = target > smoothed[index] ? 0.45 : 0.18;
+          const factor = target > smoothed[index] ? 0.5 : 0.2;
           smoothed[index] += (target - smoothed[index]) * factor;
-          bar.style.height = `${(8 + smoothed[index] * 84).toFixed(1)}%`;
+          bar.style.height = `${(10 + smoothed[index] * 84).toFixed(1)}%`;
         });
         mic.raf = requestAnimationFrame(tick);
       };

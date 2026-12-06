@@ -82,10 +82,10 @@
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:clamp(60px,10vh,88px);margin-top:16px}
-    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,var(--eq-top),var(--eq-bottom));opacity:.55;transition:height .05s linear,opacity .2s ease}
+    .level{display:flex;align-items:center;justify-content:space-between;gap:0;width:min(100%,320px);height:clamp(64px,12vh,96px);margin-top:16px;padding:0 2px}
+    .level span{flex:0 0 1px;width:1px;min-width:1px;max-width:1px;height:8%;border-radius:999px;background:linear-gradient(180deg,transparent 0%,var(--accent) 50%,transparent 100%);box-shadow:0 0 4px color-mix(in srgb,var(--accent) 35%,transparent);opacity:.7;transition:height .055s linear,opacity .2s ease;will-change:height}
     .level.is-live span{opacity:1}
-    .level.is-paused span{height:8%!important;opacity:.22}
+    .level.is-paused span{height:8%!important;opacity:.25}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
     .peer-log{margin:10px 0 0;max-width:300px;color:#ffb3ba;font:10.5px/1.4 ui-monospace,Consolas,monospace;text-align:center;word-break:break-word}
 
@@ -260,10 +260,7 @@
           <button class="mic-orb" data-mic-toggle type="button" aria-pressed="false" aria-label="Bisukan mikrofon">
             <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-400q-50 0-85-35t-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35Zm0-240Zm-40 520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80Zm40-360q17 0 28.5-11.5T520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480Z"/></svg>
           </button>
-          <div class="level" data-mic-level aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
+          <div class="level" data-mic-level aria-hidden="true"></div>
         </div>
         <p class="mic-sub" data-mic-sub></p>
         <div class="room-card">
