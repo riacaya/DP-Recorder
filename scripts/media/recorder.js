@@ -766,14 +766,39 @@
   });
 
   /* Lokasi watermark: GPS browser (deteksi BTS tidak tersedia di web). */
-  const geo = { watchId: null, position: null, error: "" };
+  const geo = { watchId: null, position: null, error: "", city: "", cityKey: "", cityPending: false };
 
   const renderGpsStatus = () => {
     const el = $("[data-gps-status]");
     if (!el) return;
-    if (geo.position) el.textContent = `Aktif ±${Math.round(geo.position.accuracy)} m`;
+    if (geo.position) el.textContent = `Aktif ±${Math.round(geo.position.accuracy)} m${geo.city ? ` · ${geo.city}` : ""}`;
     else if (geo.error) el.textContent = geo.error;
     else el.textContent = camera.settings.watermark ? "Menunggu GPS…" : "Nonaktif";
+  };
+
+  // Nama kota dari koordinat (reverse geocoding), di-cache per ±1 km.
+  const resolveCity = async (coords) => {
+    if (!coords || geo.cityPending) return;
+    const key = `${coords.latitude.toFixed(2)},${coords.longitude.toFixed(2)}`;
+    if (key === geo.cityKey) return;
+    geo.cityKey = key;
+    geo.cityPending = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${coords.latitude}&longitude=${coords.longitude}&localityLanguage=id`;
+      const response = await fetch(url, { signal: controller.signal });
+      const data = await response.json();
+      geo.city = data.city || data.locality || data.principalSubdivision || "";
+    } catch (_) {
+      geo.city = "";
+      geo.cityKey = "";
+    } finally {
+      clearTimeout(timeout);
+      geo.cityPending = false;
+      renderGpsStatus();
+      tickWatermark();
+    }
   };
 
   const stopGeolocation = () => {
@@ -788,7 +813,7 @@
     geo.error = "";
     renderGpsStatus();
     geo.watchId = navigator.geolocation.watchPosition(
-      (position) => { geo.position = position.coords; geo.error = ""; renderGpsStatus(); },
+      (position) => { geo.position = position.coords; geo.error = ""; renderGpsStatus(); void resolveCity(position.coords); },
       (error) => {
         geo.error = error?.code === 1 ? "Izin lokasi ditolak" : "Lokasi tidak tersedia";
         renderGpsStatus();
@@ -821,7 +846,7 @@
       return;
     }
     const el = $("[data-cam-wm-text]");
-    if (el) el.textContent = `WM ${formatStamp(new Date()).slice(11)}`;
+    if (el) el.textContent = `WM ${geo.city ? `${geo.city} ` : ""}${formatStamp(new Date()).slice(11)}`;
   };
   const renderCameraMeta = () => {
     const setText = (selector, text) => {
@@ -840,9 +865,10 @@
 
   const drawWatermark = (ctx, width, height) => {
     if (!camera.settings.watermark) return;
-    const lines = [formatStamp(new Date())];
-    if (geo.position) lines.push(`${geo.position.latitude.toFixed(5)}, ${geo.position.longitude.toFixed(5)} ±${Math.round(geo.position.accuracy)} m`);
-    else if (geo.error) lines.push(`Lokasi: ${geo.error}`);
+    const lines = [];
+    if (geo.city) lines.push(geo.city);
+    else if (geo.position) lines.push(`${geo.position.latitude.toFixed(4)}, ${geo.position.longitude.toFixed(4)}`);
+    lines.push(formatStamp(new Date()));
     const fontSize = Math.max(14, Math.round(width * 0.026));
     const lineHeight = Math.round(fontSize * 1.35);
     const pad = Math.round(fontSize * 0.6);
