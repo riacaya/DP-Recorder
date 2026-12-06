@@ -101,16 +101,21 @@
     .cam-top .icon-btn{background:#0009;border-color:rgba(255,255,255,.2);backdrop-filter:blur(8px)}
     .cam-labels{position:absolute;z-index:3;top:calc(58px + env(safe-area-inset-top));left:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:72%;pointer-events:none}
     .cam-labels .chip{padding:1px 0;border:0;background:transparent;backdrop-filter:none;text-shadow:0 1px 3px #000c;letter-spacing:.08em}
-    .cam-labels .chip-room{pointer-events:auto}
 
     .cam-labels .chip svg{width:11px;height:11px;min-width:11px;fill:currentColor}
-    .chip.is-ok{color:#c9f7e0}
-    .chip-meta{color:#8ba3b8;font-family:ui-monospace,Consolas,monospace;font-size:10px}
-    .chip-wm{color:#ffd479;font-family:ui-monospace,Consolas,monospace;font-size:10px}
+    /* Satu font & warna untuk semua label di kolom kiri. */
+    .cam-labels .chip,
+    .cam-labels .cam-timer,
+    .cam-labels .audio-unlock,
+    .cam-labels .cam-peer-log{
+      color:var(--ink);
+      font:600 10px/1.45 ui-monospace,Consolas,monospace;
+      letter-spacing:.06em;
+    }
+    .cam-labels .chip.is-muted,.cam-labels .chip.is-ok{color:var(--ink)}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:#0009;backdrop-filter:blur(8px);font-size:10.5px;letter-spacing:.06em;font-weight:700;white-space:nowrap}
     .chip i{width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1.2s ease-in-out infinite}
     .chip.is-muted{color:#ffd7db;border-color:rgba(255,77,94,.4)}
-    .chip-res{color:#cfe8ff}
     .cam-timer{display:inline-flex;align-items:center;gap:7px;margin:2px 0 0;padding:0;border:0;background:transparent;font:600 10.5px ui-monospace,Consolas,monospace;letter-spacing:.08em;text-shadow:0 1px 3px #000c}
     .cam-timer svg{width:11px;height:11px;fill:var(--danger);animation:blink 1s ease-in-out infinite}
     .cam-peer-log{position:static;display:flex;align-items:flex-start;gap:5px;margin:2px 0 0;padding:0;max-width:100%;border-radius:0;background:transparent;text-align:left;text-shadow:0 1px 3px #000c}
@@ -168,8 +173,6 @@
     .room-sheet.is-open{opacity:1;transform:translate(-50%,-50%) scale(1);transition:transform .22s ease,opacity .22s ease}
 
     /* ---------- Ruangan: kode & QR ---------- */
-    .chip-room{color:#cfe8ff;border-color:rgba(47,155,255,.35);font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em}
-    .chip-room svg{width:12px;height:12px;fill:currentColor}
     .room-card{width:100%;max-width:300px;margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03);text-align:left}
     .room-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10.5px;letter-spacing:.14em;font-weight:700}
     .room-row{display:flex;gap:7px}
