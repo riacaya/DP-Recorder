@@ -21,6 +21,7 @@
   /* ------------------------------------------------------------------ */
   const showView = (name) => {
     if (activeView === name) return;
+    if (name !== "role") setGuide(false);
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
@@ -44,6 +45,24 @@
     button.addEventListener("click", () => showView(button.dataset.role)));
   $$("[data-back]").forEach((button) =>
     button.addEventListener("click", () => showView("role")));
+
+  /* Panel panduan di halaman depan. */
+  const guideSheet = $("[data-guide-sheet]");
+  const guideBackdrop = $("[data-guide-backdrop]");
+  const setGuide = (open) => {
+    if (!guideSheet) return;
+    if (open) {
+      const frame = $("[data-guide-frame]");
+      if (frame) frame.src = "panduan.html";
+    }
+    guideSheet.classList.toggle("is-open", open);
+    guideBackdrop?.classList.toggle("is-open", open);
+    guideSheet.inert = !open;
+    guideSheet.setAttribute("aria-hidden", String(!open));
+  };
+  $("[data-guide-open]")?.addEventListener("click", () => setGuide(true));
+  $("[data-guide-close]")?.addEventListener("click", () => setGuide(false));
+  guideBackdrop?.addEventListener("click", () => setGuide(false));
 
   /* ------------------------------------------------------------------ */
   /* Bantuan pesan error media                                          */

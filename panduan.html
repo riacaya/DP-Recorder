@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#160d12">
+  <title>Panduan — Dual Phone Recorder</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("dpr-theme") || "senja"; }
+    catch (_) { document.documentElement.dataset.theme = "senja"; }
+  </script>
+  <style>
+    :root{
+      --bg:#160d12;--surface:#241522;--line:rgba(255,226,205,.12);
+      --ink:#fff1e6;--muted:#c3a394;--accent:#ff8a4c;--accent-deep:#d95f2f;
+      --panel-bg:#1a1016;--panel-head:#2a1820;--green-top:#4fd18b;--green-bottom:#1f8f57;
+    }
+    [data-theme="dark"]{
+      --bg:#050b12;--surface:#0d1926;--line:rgba(255,255,255,.09);
+      --ink:#eef6ff;--muted:#8ba3b8;--accent:#2f9bff;--accent-deep:#1672df;
+      --panel-bg:#0a1622;--panel-head:#102a40;--green-top:#35d07f;--green-bottom:#1a9c5b;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--panel-bg);color:var(--ink);font:15px/1.6 Inter,"Segoe UI",Arial,sans-serif}
+    a{color:var(--accent)}
+    .guide-top{display:none;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
+    body.standalone .guide-top{display:flex}
+    .guide-top strong{flex:1;font-size:15px;letter-spacing:.02em}
+    .guide-top svg{width:18px;height:18px;fill:var(--accent)}
+    .guide-close{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);color:var(--ink);font-size:20px;line-height:1;text-decoration:none}
+    main{padding:8px 18px calc(28px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+    section{padding:14px 0;border-bottom:1px solid var(--line)}
+    section:last-child{border-bottom:0}
+    h2{display:flex;align-items:center;gap:9px;margin:0 0 6px;font-size:15px;letter-spacing:.01em}
+    h2 .num{display:grid;place-items:center;width:24px;height:24px;min-width:24px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-deep));color:#170a04;font:800 12px ui-monospace,Consolas,monospace}
+    p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+    ul{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px}
+    li{margin:3px 0}
+    code{padding:1px 6px;border:1px solid var(--line);border-radius:6px;background:rgba(255,255,255,.04);color:var(--ink);font:12px ui-monospace,Consolas,monospace}
+    .tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink);font:600 10.5px ui-monospace,Consolas,monospace}
+    .note{margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px}
+    .note b{color:var(--ink)}
+  </style>
+</head>
+<body>
+  <header class="guide-top">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg>
+    <strong>Panduan</strong>
+    <a class="guide-close" href="index.html" aria-label="Tutup">×</a>
+  </header>
+
+  <main>
+    <section>
+      <h2><span class="num">1</span>Pilih peran</h2>
+      <p>Buka aplikasi di dua HP. Satu HP memilih <b>Mode Kamera</b> (merekam video), satu lagi <b>Mode Microphone</b> (jadi mic eksternal).</p>
+      <p>Untuk hasil terbaik, letakkan HP mic dekat sumber suara dan HP kamera di posisi yang diinginkan.</p>
+    </section>
+
+    <section>
+      <h2><span class="num">2</span>Hubungkan kedua HP</h2>
+      <ul>
+        <li>Di HP kamera, buka ikon <span class="tag">QR</span> di bar bawah lalu scan dengan HP mic.</li>
+        <li>Atau ketik kode kamera di panel <b>Setting</b> HP mic, lalu tekan <b>Hubungkan</b>.</li>
+        <li>Kedua HP akan tersambung langsung lewat WebRTC (atau TURN jika jaringan memblokir koneksi langsung).</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="num">3</span>Atur kamera</h2>
+      <ul>
+        <li><b>Flip</b> untuk ganti kamera depan/belakang.</li>
+        <li><b>Rasio</b> hanya memangkas area kamera; potret/lanskap mengikuti posisi HP.</li>
+        <li><b>Resolusi</b>, FPS, format, dan bitrate audio diatur di panel Setting.</li>
+        <li>Watermark waktu + kota bisa diaktifkan dari Setting.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="num">4</span>Rekam</h2>
+      <p>Tekan tombol merah di HP kamera, atau tombol rekam di HP mic untuk mengendalikan kamera dari jarak jauh. Tekan sekali lagi untuk berhenti; file otomatis diunduh.</p>
+      <p>Audio diambil dari HP mic, video dari HP kamera.</p>
+    </section>
+
+    <section>
+      <h2><span class="num">5</span>Efek suara mic</h2>
+      <p>Di panel Setting HP mic: atur <b>Volume mic</b>, <b>Echo</b>, dan <b>Reverb</b>. Pilihanmu tersimpan otomatis.</p>
+    </section>
+
+    <section>
+      <h2><span class="num">6</span>Izin &amp; tips</h2>
+      <ul>
+        <li>Izinkan kamera, mikrofon, dan lokasi saat diminta.</li>
+        <li>Wajib HTTPS (halaman GitHub Pages sudah aman).</li>
+        <li>Jangan biarkan layar mati saat merekam; WebView/HP bisa menghentikan kamera.</li>
+        <li>Satu kode ruang untuk satu pasangan HP.</li>
+      </ul>
+      <div class="note"><b>Catatan:</b> watermark lokasi memakai GPS. Deteksi BTS tidak tersedia di browser.</div>
+    </section>
+
+    <section>
+      <h2><span class="num">7</span>Pasang sebagai APK</h2>
+      <p>Buka <a href="download/">halaman unduhan</a>, simpan APK, lalu instal di HP Android. Setelah terpasang, scan QR akan langsung membuka aplikasi.</p>
+    </section>
+  </main>
+
+  <script>
+    if (window.self === window.top) document.body.classList.add("standalone");
+  </script>
+</body>
+</html>

@@ -57,6 +57,10 @@
     .role-foot{margin:0;color:var(--muted);font-size:11.5px;letter-spacing:.04em}
     .role-credit{margin:0;color:var(--muted);font-size:11px;line-height:1.6;letter-spacing:.06em}
     .role-credit strong{color:var(--accent);font-weight:700;letter-spacing:.08em}
+    .guide-btn{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:4;font-size:17px;font-weight:800}
+    .guide-sheet{display:flex;flex-direction:column;padding:0;overflow:hidden}
+    .guide-sheet .sheet-head{position:static;margin:0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
+    .guide-frame{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--panel-bg)}
 
     /* ---------- Top bar bersama ---------- */
     .topbar{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px 8px;min-height:56px}
@@ -240,6 +244,7 @@
 
     <!-- ========== Halaman 1: pilih peran ========== -->
     <section class="view view-role is-active" data-view="role">
+      <button class="icon-btn guide-btn" data-guide-open type="button" aria-label="Panduan">?</button>
       <header class="brand">
         <img class="brand-logo" src="assets/icon-192.png" alt="Dual Phone Recorder">
         <h1>DUAL PHONE<br>RECORDER</h1>
@@ -267,6 +272,18 @@
       </div>
       <p class="role-foot">Dua HP terhubung langsung lewat WebRTC</p>
       <p class="role-credit">By<br><strong>RiaCaya</strong></p>
+
+      <div class="sheet-backdrop" data-guide-backdrop></div>
+      <div class="sheet settings-panel guide-sheet" data-guide-sheet inert aria-hidden="true">
+        <div class="sheet-head">
+          <h2>
+            <svg class="sheet-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg>
+            Panduan
+          </h2>
+          <button class="sheet-close" data-guide-close type="button" aria-label="Tutup">×</button>
+        </div>
+        <iframe class="guide-frame" data-guide-frame src="panduan.html" title="Panduan Dual Phone Recorder"></iframe>
+      </div>
     </section>
 
     <!-- ========== Halaman Mic ========== -->
