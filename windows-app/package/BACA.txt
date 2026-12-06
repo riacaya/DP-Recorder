@@ -9,9 +9,8 @@ Isi paket:
 
 CARA PASANG
 1. Ekstrak file ZIP ini ke folder mana saja.
-2. Klik kanan PASANG.ps1 -> "Run with PowerShell".
-   Atau buka PowerShell di folder ini lalu jalankan:
-      powershell -ExecutionPolicy Bypass -File .\PASANG.ps1
+2. Jalankan Setup.exe (klik dua kali).
+   Alternatif manual: klik kanan PASANG.ps1 -> "Run with PowerShell".
 3. Shortcut "Dual Phone Recorder" akan muncul di Desktop dengan ikon aplikasi.
 
 SYARAT

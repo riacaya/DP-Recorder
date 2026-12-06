@@ -15,8 +15,9 @@ Hasil: `windows-app/DualPhoneRecorder.exe`.
 ```
 powershell -ExecutionPolicy Bypass -File windows-app\build-zip.ps1
 ```
-Hasil: `download/DP-Recorder-Windows.zip`. Ekstrak, lalu klik kanan
-`PASANG.ps1` → *Run with PowerShell*. Shortcut desktop dibuat dengan ikon logo.
+Hasil: `download/DP-Recorder-Windows.zip`. Ekstrak, lalu jalankan
+`Setup.exe`. Shortcut desktop dibuat dengan ikon logo. Alternatif manual:
+klik kanan `PASANG.ps1` → *Run with PowerShell*.
 
 ## Menjalankan
 ```
