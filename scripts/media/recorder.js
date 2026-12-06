@@ -577,14 +577,12 @@
       const tick = () => {
         if (!mic.analyser) return;
         mic.analyser.getByteTimeDomainData(data);
-        let peak = 0;
-        for (let index = 0; index < data.length; index++) {
-          peak = Math.max(peak, Math.abs(data[index] - 128));
-        }
-        const level = Math.min(1, peak / 70);
         bars.forEach((bar, index) => {
-          const shape = 0.45 + (index / Math.max(1, bars.length - 1)) * 0.55;
-          bar.style.height = `${6 + Math.round(level * shape * 34)}px`;
+          // Sampel waveform di sepanjang buffer. Flex center membuat bar
+          // memanjang ke atas dan ke bawah sekaligus seperti sinyal.
+          const sample = data[Math.floor(((index + 0.5) / bars.length) * data.length)];
+          const amplitude = Math.min(1, Math.abs(sample - 128) / 96);
+          bar.style.height = `${6 + Math.round(amplitude * 38)}px`;
         });
         mic.raf = requestAnimationFrame(tick);
       };

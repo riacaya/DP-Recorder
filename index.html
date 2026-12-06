@@ -67,8 +67,8 @@
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:flex-end;justify-content:center;gap:5px;height:30px;margin-top:20px}
-    .level span{width:5px;height:6px;border-radius:3px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.5;transition:height .08s linear,opacity .2s ease}
+    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;margin-top:20px}
+    .level span{width:4px;height:6px;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:6px!important;opacity:.22}
     .mic-title{margin:8px 0 0;font-size:21px;font-weight:750;letter-spacing:-.01em}
@@ -253,6 +253,7 @@
           </button>
           <div class="level" data-mic-level aria-hidden="true">
             <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
         </div>
         <h2 class="mic-title" data-mic-title>Mikrofon aktif</h2>
@@ -267,7 +268,6 @@
             <button data-room-scan type="button">Scan QR</button>
           </div>
           <p class="room-error" data-room-error hidden></p>
-          <p class="room-hint">Scan QR di HP kamera, atau ketik kodenya lalu Hubungkan.</p>
         </div>
         <p class="perm-line" data-perm-line hidden></p>
         <div class="mic-facts">
