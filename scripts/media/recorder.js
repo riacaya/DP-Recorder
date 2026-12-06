@@ -1897,6 +1897,7 @@
   $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
   $("[data-room-close]")?.addEventListener("click", closeSheet);
   $("[data-status-open]")?.addEventListener("click", () => {
+    connPrev = { bytes: 0, time: 0 };
     closeSheet();
     openSheet(statusSheet);
     void refreshConnectionDetails();
@@ -2074,7 +2075,7 @@
     micSheetBackdrop?.classList.toggle("is-open", open);
   };
   $("[data-mic-settings]")?.addEventListener("click", () => setMicSheet(true));
-  $("[data-mic-status-open]")?.addEventListener("click", () => { setMicSheet(true, micStatusSheet); void refreshConnectionDetails(); });
+  $("[data-mic-status-open]")?.addEventListener("click", () => { connPrev = { bytes: 0, time: 0 }; setMicSheet(true, micStatusSheet); void refreshConnectionDetails(); });
   $("[data-mic-status-close]")?.addEventListener("click", () => setMicSheet(false));
   $("[data-mic-sheet-close]")?.addEventListener("click", () => setMicSheet(false));
   micSheetBackdrop?.addEventListener("click", () => setMicSheet(false));
@@ -2295,21 +2296,25 @@
       setFields(connRoots.camera, {
         room: room.code || "–",
         peer: room.code ? cameraPeerIdFor(room.code) : "–",
-        mic: remoteAudioStream ? "Terhubung" : "Belum terhubung",
+        mode: connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet"),
+        mic: camera.settings.audioSource === "local"
+          ? (localMicStream ? "Lokal" : "Lokal (nonaktif)")
+          : (remoteAudioStream ? "Terhubung" : "Belum terhubung"),
         path: $("[data-cam-path]")?.textContent || "–",
         rtp: `${ms(stats.rtt)} · ${ms(stats.jitter)}`,
         stream: `${stats.loss == null ? "–" : stats.loss} · ${stats.bitrate == null ? "–" : `${Math.round(stats.bitrate)} kbps`}`,
-        control: cameraData?.open ? "Aktif" : "Tidak",
+        control: (cameraData?.open || lan.open) ? "Aktif" : "Tidak",
       });
     } else if (activeView === "mic" && connRoots.mic?.classList.contains("is-open")) {
       const stats = await audioStats(micCall?.peerConnection);
       setFields(connRoots.mic, {
         peer: micPeer?.id || "–",
         camera: $("[data-mic-conn-text]")?.textContent || "–",
+        mode: connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet"),
         path: $("[data-mic-path]")?.textContent || "–",
         rtp: `${ms(stats.rtt)} · ${ms(stats.jitter)}`,
         stream: `${stats.loss == null ? "–" : stats.loss} · ${stats.bitrate == null ? "–" : `${Math.round(stats.bitrate)} kbps`}`,
-        control: micData?.open ? "Aktif" : "Tidak",
+        control: (micData?.open || lan.open) ? "Aktif" : "Tidak",
       });
     }
   };
