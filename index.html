@@ -141,6 +141,8 @@
     .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
     .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
     .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
+    .perm-line{margin:2px 0 0;max-width:300px;color:#647d90;font:10px/1.5 ui-monospace,Consolas,monospace;text-align:center}
+    .audio-unlock{position:absolute;z-index:4;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;border-radius:999px;background:#fff;color:#111;font-size:11.5px;font-weight:700;box-shadow:0 8px 24px #000a}
     .qr-wrap{display:grid;place-items:center;width:196px;height:196px;margin:10px auto 4px;padding:10px;border-radius:16px;background:#fff}
     .qr-wrap svg{display:block;width:100%;height:100%}
     .qr-code{display:block;margin:12px auto 2px;font:800 26px ui-monospace,Consolas,monospace;letter-spacing:.26em;text-align:center;text-indent:.26em;color:var(--ink)}
@@ -236,6 +238,7 @@
           <p class="room-error" data-room-error hidden></p>
           <p class="room-hint">Scan QR di HP kamera, atau ketik kodenya lalu Hubungkan.</p>
         </div>
+        <p class="perm-line" data-perm-line hidden></p>
         <div class="mic-facts">
           <div class="fact"><span class="dot is-off" data-mic-dot></span><span data-mic-status>Izin mikrofon belum diberikan</span></div>
           <div class="fact"><span class="dot is-off" data-mic-camera-dot></span><span>Kamera</span><strong data-mic-camera>Belum terhubung</strong></div>
@@ -272,6 +275,7 @@
           <span class="chip chip-res" data-cam-res>1080p</span>
         </div>
         <div class="cam-timer hidden" data-timer>00:00:00</div>
+        <button class="audio-unlock hidden" data-audio-unlock type="button">🔊 Aktifkan suara mic</button>
         <p class="peer-log cam-peer-log" data-cam-log hidden></p>
       </div>
       <div class="cam-bar">

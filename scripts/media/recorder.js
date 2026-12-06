@@ -58,6 +58,45 @@
     return name ? `Gagal membuka media (${name}).` : "Gagal membuka media.";
   };
 
+  /* Diagnostik izin & perangkat. */
+  const permissionLabel = (state) =>
+    ({ granted: "Diizinkan", prompt: "Belum diminta", denied: "Ditolak" }[state] || "Tidak didukung");
+
+  const queryPermission = async (name) => {
+    try {
+      if (!navigator.permissions?.query) return "";
+      const status = await navigator.permissions.query({ name });
+      return status.state;
+    } catch (_) {
+      return "";
+    }
+  };
+
+  const refreshPermissions = async () => {
+    const line = $("[data-perm-line]");
+    if (!line) return;
+    const [micState, camState] = await Promise.all([
+      queryPermission("microphone"),
+      queryPermission("camera"),
+    ]);
+    const parts = [];
+    if (!window.isSecureContext) parts.push("bukan HTTPS");
+    if (micState) parts.push(`mic: ${permissionLabel(micState)}`);
+    if (camState) parts.push(`kamera: ${permissionLabel(camState)}`);
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices?.() || [];
+      const inputs = devices.filter((device) => device.kind === "audioinput");
+      parts.push(`input mic: ${inputs.length}${inputs[0]?.label ? ` (${inputs[0].label})` : ""}`);
+    } catch (_) {}
+    if (!parts.length) parts.push(navigator.mediaDevices?.getUserMedia ? "media tersedia" : "media tidak didukung");
+    line.textContent = parts.join(" · ");
+    line.hidden = false;
+  };
+
+  window.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshPermissions();
+  });
+
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
   /* ------------------------------------------------------------------ */
@@ -140,6 +179,16 @@
   let remoteAudioStream = null;
   let silentCtx = null;
   const remoteAudio = document.getElementById("remote-audio");
+  const audioUnlock = $("[data-audio-unlock]");
+
+  // Autoplay audio bisa diblokir browser HP; tombol ini memberinya gestur.
+  const playRemoteAudio = () => {
+    if (!remoteAudio) return;
+    remoteAudio.play()
+      .then(() => audioUnlock?.classList.add("hidden"))
+      .catch(() => audioUnlock?.classList.remove("hidden"));
+  };
+  audioUnlock?.addEventListener("click", playRemoteAudio);
 
   // Jawaban kamera berisi track senyap supaya sisi mic menerima event
   // "stream" dan status koneksi bisa dipastikan (bukan menebak dari ICE).
@@ -346,6 +395,7 @@
     cameraPeer = null;
     remoteAudioStream = null;
     if (remoteAudio) remoteAudio.srcObject = null;
+    audioUnlock?.classList.add("hidden");
     try { silentCtx?.close?.(); } catch (_) {}
     silentCtx = null;
     setCameraMicConnected(false);
@@ -375,7 +425,7 @@
           remoteAudioStream = stream;
           if (remoteAudio) {
             remoteAudio.srcObject = stream;
-            remoteAudio.play().catch(() => {});
+            playRemoteAudio();
           }
           setCameraMicConnected(true);
           setCameraLog("");
@@ -386,6 +436,7 @@
           cameraCall = null;
           remoteAudioStream = null;
           if (remoteAudio) remoteAudio.srcObject = null;
+          audioUnlock?.classList.add("hidden");
           setCameraMicConnected(false);
         });
         call.on("error", () => {
@@ -492,8 +543,15 @@
       }
       mic.stream = stream;
       mic.muted = false;
+      stream.getAudioTracks().forEach((track) => track.addEventListener("ended", () => {
+        if (mic.stream !== stream) return;
+        setMicLog("Mikrofon terputus. Tekan Hubungkan ulang.");
+        updateMicUi("idle");
+        void refreshPermissions();
+      }));
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       try { await ctx.resume?.(); } catch (_) {}
+      if (ctx.state === "suspended") setMicLog("Ketuk layar sekali untuk mengaktifkan level suara.");
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
       ctx.createMediaStreamSource(stream).connect(analyser);
@@ -518,12 +576,20 @@
       };
       tick();
       updateMicUi("live");
+      void refreshPermissions();
       void connectMicPeer();
     } catch (error) {
       if (request !== mic.request) return;
       updateMicUi("denied", mediaErrorMessage(error));
+      setMicLog(`${error?.name || "Error"}: ${error?.message || mediaErrorMessage(error)}`);
+      void refreshPermissions();
     }
   };
+
+  // AudioContext bisa tertahan sampai ada gestur pengguna (umum di HP).
+  document.addEventListener("pointerdown", () => {
+    if (mic.ctx?.state === "suspended") mic.ctx.resume().catch(() => {});
+  }, { passive: true });
 
   $("[data-mic-toggle]").addEventListener("click", () => {
     if (!mic.stream) { void startMic(); return; }
@@ -1007,6 +1073,7 @@
 
   setOffsetValue(camera.settings.offset);
   renderRoomUi();
+  void refreshPermissions();
 
   // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
   const initialCode = normalizeRoomCode(new URLSearchParams(location.search).get(ROOM_PARAM));
