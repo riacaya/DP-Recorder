@@ -612,7 +612,7 @@
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0 },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, orientation: "auto", watermark: false },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
@@ -715,24 +715,114 @@
     setOffsetValue(offsetInput.value);
   });
 
-  // Ring buffer frame video: output selalu tertinggal delayMs dari kamera.
-  const createDelayedVideoTrack = (sourceVideo, delayMs, fps = 30) => {
-    const width = sourceVideo.videoWidth || 1280;
-    const height = sourceVideo.videoHeight || 720;
+  /* Lokasi watermark: GPS browser (deteksi BTS tidak tersedia di web). */
+  const geo = { watchId: null, position: null, error: "" };
+
+  const renderGpsStatus = () => {
+    const el = $("[data-gps-status]");
+    if (!el) return;
+    if (geo.position) el.textContent = `Aktif ±${Math.round(geo.position.accuracy)} m`;
+    else if (geo.error) el.textContent = geo.error;
+    else el.textContent = camera.settings.watermark ? "Menunggu GPS…" : "Nonaktif";
+  };
+
+  const stopGeolocation = () => {
+    if (geo.watchId == null) return;
+    try { navigator.geolocation.clearWatch(geo.watchId); } catch (_) {}
+    geo.watchId = null;
+  };
+
+  const startGeolocation = () => {
+    if (geo.watchId != null) return;
+    if (!("geolocation" in navigator)) { geo.error = "GPS tidak tersedia"; renderGpsStatus(); return; }
+    geo.error = "";
+    renderGpsStatus();
+    geo.watchId = navigator.geolocation.watchPosition(
+      (position) => { geo.position = position.coords; geo.error = ""; renderGpsStatus(); },
+      (error) => {
+        geo.error = error?.code === 1 ? "Izin lokasi ditolak" : "Lokasi tidak tersedia";
+        renderGpsStatus();
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+  };
+
+  const watermarkToggle = $("[data-watermark]");
+  const setWatermark = (enabled) => {
+    camera.settings.watermark = Boolean(enabled);
+    watermarkToggle?.setAttribute("aria-pressed", String(camera.settings.watermark));
+    if (camera.settings.watermark) startGeolocation();
+    else { stopGeolocation(); geo.position = null; geo.error = ""; }
+    renderGpsStatus();
+  };
+  watermarkToggle?.addEventListener("click", () => setWatermark(!camera.settings.watermark));
+
+  const pad2 = (value) => String(value).padStart(2, "0");
+  const formatStamp = (date) =>
+    `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+
+  const drawWatermark = (ctx, width, height) => {
+    if (!camera.settings.watermark) return;
+    const lines = [formatStamp(new Date())];
+    if (geo.position) lines.push(`${geo.position.latitude.toFixed(5)}, ${geo.position.longitude.toFixed(5)} ±${Math.round(geo.position.accuracy)} m`);
+    else if (geo.error) lines.push(`Lokasi: ${geo.error}`);
+    const fontSize = Math.max(14, Math.round(width * 0.026));
+    const lineHeight = Math.round(fontSize * 1.35);
+    const pad = Math.round(fontSize * 0.6);
+    ctx.save();
+    ctx.font = `600 ${fontSize}px Arial, sans-serif`;
+    ctx.textBaseline = "top";
+    const textWidth = Math.max(...lines.map((line) => ctx.measureText(line).width));
+    const boxWidth = Math.min(width - pad * 2, textWidth + pad * 2);
+    const boxHeight = lineHeight * lines.length + pad * 1.2;
+    const x = pad;
+    const y = height - pad - boxHeight;
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    if (ctx.roundRect) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxWidth, boxHeight, Math.round(fontSize * 0.5));
+      ctx.fill();
+    } else {
+      ctx.fillRect(x, y, boxWidth, boxHeight);
+    }
+    ctx.fillStyle = "#fff";
+    lines.forEach((line, index) => {
+      ctx.fillText(line, x + pad, y + pad * 0.6 + lineHeight * index);
+    });
+    ctx.restore();
+  };
+
+  // Komposisi rekaman: delay offset, orientasi output, dan watermark.
+  const createRecordingVideoTrack = (sourceVideo, { delayMs = 0, fps = 30 } = {}) => {
+    const srcWidth = sourceVideo.videoWidth || 1280;
+    const srcHeight = sourceVideo.videoHeight || 720;
+    const [baseW, baseH] = RESOLUTIONS[camera.settings.resolution] || RESOLUTIONS["1080p"];
+    const orientation = camera.settings.orientation;
+    const mode = orientation === "portrait" || orientation === "landscape"
+      ? orientation
+      : (srcHeight > srcWidth ? "portrait" : "landscape");
+    const outWidth = mode === "portrait" ? Math.min(baseW, baseH) : Math.max(baseW, baseH);
+    const outHeight = mode === "portrait" ? Math.max(baseW, baseH) : Math.min(baseW, baseH);
+
     const out = document.createElement("canvas");
-    out.width = width;
-    out.height = height;
+    out.width = outWidth;
+    out.height = outHeight;
     const outCtx = out.getContext("2d", { alpha: false });
-    const frames = Math.max(2, Math.min(31, Math.round((delayMs / 1000) * fps) + 1));
+
+    // Ring buffer dibatasi anggaran memori agar aman di HP.
+    const frameBytes = srcWidth * srcHeight * 4;
+    const maxFrames = Math.max(1, Math.min(15, Math.floor((80 * 1024 * 1024) / frameBytes)));
+    const frames = Math.max(1, Math.min(maxFrames, Math.round((delayMs / 1000) * fps) + 1));
     const ring = Array.from({ length: frames }, () => {
       const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = srcWidth;
+      canvas.height = srcHeight;
       return { canvas, ctx: canvas.getContext("2d", { alpha: false }) };
     });
     ring.forEach((slot) => {
-      try { slot.ctx.drawImage(sourceVideo, 0, 0, width, height); } catch (_) {}
+      try { slot.ctx.drawImage(sourceVideo, 0, 0, srcWidth, srcHeight); } catch (_) {}
     });
+
     let index = 0;
     let raf = 0;
     let last = 0;
@@ -742,9 +832,14 @@
       if (now - last < step) return;
       last = now;
       if (sourceVideo.readyState < 2) return;
-      ring[index].ctx.drawImage(sourceVideo, 0, 0, width, height);
+      ring[index].ctx.drawImage(sourceVideo, 0, 0, srcWidth, srcHeight);
       index = (index + 1) % frames;
-      outCtx.drawImage(ring[index].canvas, 0, 0);
+      const frame = ring[index].canvas;
+      const scale = Math.max(outWidth / srcWidth, outHeight / srcHeight);
+      const drawWidth = srcWidth * scale;
+      const drawHeight = srcHeight * scale;
+      outCtx.drawImage(frame, (outWidth - drawWidth) / 2, (outHeight - drawHeight) / 2, drawWidth, drawHeight);
+      drawWatermark(outCtx, outWidth, outHeight);
     };
     raf = requestAnimationFrame(tick);
     const stream = out.captureStream(fps);
@@ -803,14 +898,10 @@
       setCameraLog("MP4 tidak didukung browser; merekam sebagai WebM.");
     }
     const offset = Number(camera.settings.offset) || 0;
-    let delayed = null;
-    let videoTrack = camera.stream.getVideoTracks()[0];
-    if (offset > 0) {
-      delayed = createDelayedVideoTrack(video, offset);
-      const delayedTrack = delayed.stream.getVideoTracks()[0];
-      if (delayedTrack) videoTrack = delayedTrack;
-      else { delayed.stop(); delayed = null; }
-    }
+    const composer = createRecordingVideoTrack(video, { delayMs: offset, fps: Number(camera.settings.fps) || 30 });
+    const composedTrack = composer.stream.getVideoTracks()[0];
+    const videoTrack = composedTrack || camera.stream.getVideoTracks()[0];
+    if (!composedTrack) composer.stop();
     const stream = new MediaStream([
       videoTrack,
       ...remoteAudioStream.getAudioTracks(),
@@ -823,12 +914,12 @@
         audioBitsPerSecond: (Number(camera.settings.bitrate) || 128) * 1000,
       });
     } catch (error) {
-      delayed?.stop();
+      composer.stop();
       setCameraLog(`Gagal memulai rekaman: ${error?.name || "error"}`);
       return;
     }
     const chunks = [];
-    const session = { recorder, chunks, discard: false, cleanup: () => delayed?.stop() };
+    const session = { recorder, chunks, discard: false, cleanup: () => composer.stop() };
     recordSession = session;
     recorder.ondataavailable = (event) => {
       if (event.data?.size) chunks.push(event.data);
@@ -1072,6 +1163,7 @@
   });
 
   setOffsetValue(camera.settings.offset);
+  renderGpsStatus();
   renderRoomUi();
   void refreshPermissions();
 

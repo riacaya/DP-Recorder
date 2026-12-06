@@ -128,6 +128,15 @@
     .offset-control input[type="range"]{width:118px;accent-color:var(--accent)}
     .offset-control output{min-width:46px;text-align:right;font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 
+    /* Panel setting penuh, muncul dari kanan */
+    .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:calc(18px + env(safe-area-inset-top));overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
+    .settings-panel.is-open{transform:translateX(0);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+    .switch{position:relative;width:46px;height:27px;border-radius:999px;background:#2a3a4a;transition:background .2s}
+    .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s}
+    .switch[aria-pressed="true"]{background:var(--accent)}
+    .switch[aria-pressed="true"]::after{transform:translateX(19px)}
+    .gps-status{font:11px ui-monospace,Consolas,monospace;color:var(--muted);text-align:right;max-width:150px}
+
     /* ---------- Ruangan: kode & QR ---------- */
     .chip-room{color:#cfe8ff;border-color:rgba(47,155,255,.35);font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em}
     .chip-room svg{width:12px;height:12px;fill:currentColor}
@@ -290,7 +299,7 @@
         </button>
       </div>
       <div class="sheet-backdrop" data-sheet-backdrop></div>
-      <div class="sheet" data-sheet inert aria-hidden="true">
+      <div class="sheet settings-panel" data-sheet inert aria-hidden="true">
         <div class="sheet-head">
           <h2>Pengaturan kamera</h2>
           <button class="sheet-close" data-sheet-close type="button" aria-label="Tutup">×</button>
@@ -333,7 +342,23 @@
             <output data-offset-value>0 ms</output>
           </div>
         </div>
-        <p class="sheet-note">Rekaman menggabungkan video kamera + audio mic HP lawan, lalu diunduh sebagai file. MP4 dipakai bila browser mendukung; jika tidak, WebM.</p>
+        <div class="seg-row">
+          <span class="seg-label">Orientasi simpan</span>
+          <div class="seg" data-group="orientation">
+            <button data-value="auto" class="is-active" type="button">Auto</button>
+            <button data-value="portrait" type="button">Portrait</button>
+            <button data-value="landscape" type="button">Landscape</button>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Watermark waktu & lokasi</span>
+          <button class="switch" data-watermark aria-pressed="false" type="button" aria-label="Watermark waktu dan lokasi"></button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">GPS</span>
+          <strong class="gps-status" data-gps-status>Nonaktif</strong>
+        </div>
+        <p class="sheet-note">Rekaman menggabungkan video kamera + audio mic HP lawan, lalu diunduh sebagai file. MP4 dipakai bila browser mendukung; jika tidak, WebM. Lokasi watermark memakai GPS (deteksi BTS tidak tersedia di browser).</p>
       </div>
       <div class="sheet" data-room-sheet inert aria-hidden="true">
         <div class="sheet-head">
