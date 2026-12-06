@@ -15,6 +15,9 @@
   const views = $$(".view", shell);
 
   let activeView = "role";
+  // Saat dibuka lewat QR (?cam=) tanpa gestur, mic baru dimulai setelah ketukan
+  // pengguna agar izin dan AudioContext tidak diblokir browser HP.
+  let micStartOnGesture = false;
 
   /* ------------------------------------------------------------------ */
   /* Navigasi antar halaman                                             */
@@ -35,7 +38,17 @@
     if (name === "mic") {
       const input = $("[data-room-input]");
       if (input && !input.value && room.code) input.value = room.code;
-      void startMic();
+      if (micStartOnGesture) {
+        micStartOnGesture = false;
+        updateMicUi("idle");
+        const sub = $("[data-mic-sub]");
+        if (sub) sub.textContent = "Ketuk ikon mikrofon untuk mengaktifkan.";
+        const orb = $("[data-mic-toggle]");
+        const start = () => { orb?.removeEventListener("pointerdown", start); void startMic(); };
+        orb?.addEventListener("pointerdown", start);
+      } else {
+        void startMic();
+      }
     }
     if (name === "camera") { void startCamera(); void connectCameraPeer(); updateGuide(); }
   };
@@ -488,7 +501,7 @@
   /* ------------------------------------------------------------------ */
   /* Halaman Mic                                                       */
   /* ------------------------------------------------------------------ */
-  const mic = { stream: null, ctx: null, analyser: null, raf: 0, muted: false, request: 0 };
+  const mic = { stream: null, ctx: null, analyser: null, raf: 0, muted: false, request: 0, starting: false };
 
   const updateMicUi = (state, detail = "") => {
     const orb = $("[data-mic-toggle]");
@@ -497,7 +510,7 @@
     const sub = $("[data-mic-sub]");
     const live = state === "live";
 
-    orb.classList.toggle("is-muted", state === "muted");
+    orb.classList.toggle("is-muted", state !== "live" && state !== "denied");
     orb.classList.toggle("is-denied", state === "denied");
     level.classList.toggle("is-live", live);
     level.classList.toggle("is-paused", !live);
@@ -516,6 +529,7 @@
 
   const stopMic = () => {
     mic.request++;
+    mic.starting = false;
     cancelAnimationFrame(mic.raf);
     mic.raf = 0;
     mic.analyser = null;
@@ -531,11 +545,13 @@
   };
 
   const startMic = async () => {
+    if (mic.starting) return;
     if (mic.stream) {
       updateMicUi(mic.muted ? "muted" : "live");
       return;
     }
     const request = ++mic.request;
+    mic.starting = true;
     updateMicUi("idle");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
@@ -585,6 +601,8 @@
       updateMicUi("denied", mediaErrorMessage(error));
       setMicLog(`${error?.name || "Error"}: ${error?.message || mediaErrorMessage(error)}`);
       void refreshPermissions();
+    } finally {
+      mic.starting = false;
     }
   };
 
@@ -1281,6 +1299,7 @@
     room.code = initialCode;
     saveRoomCode(initialCode);
     if (roomInput) roomInput.value = initialCode;
+    micStartOnGesture = true;
     showView("mic");
   }
 
