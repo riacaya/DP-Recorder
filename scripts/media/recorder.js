@@ -219,7 +219,8 @@
   const setCameraLog = (text) => {
     const el = $("[data-cam-log]");
     if (!el) return;
-    el.textContent = text || "";
+    const label = $("[data-cam-log-text]", el);
+    if (label) label.textContent = text || "";
     el.hidden = !text;
   };
 
@@ -771,6 +772,7 @@
   let recordStart = 0;
   let recordSession = null;
   const timerEl = $("[data-timer]");
+  const timerText = $("[data-timer-text]");
   const recButton = $("[data-rec]");
 
   const formatDuration = (milliseconds) => {
@@ -1032,7 +1034,7 @@
     clearInterval(recordTimer);
     recordTimer = 0;
     timerEl.classList.add("hidden");
-    timerEl.textContent = "00:00:00";
+    if (timerText) timerText.textContent = "00:00:00";
     recButton.classList.remove("is-recording");
   };
 
@@ -1093,11 +1095,11 @@
     };
     recorder.start(1000);
     recordStart = Date.now();
-    timerEl.textContent = "00:00:00";
+    if (timerText) timerText.textContent = "00:00:00";
     timerEl.classList.remove("hidden");
     recButton.classList.add("is-recording");
     recordTimer = setInterval(() => {
-      timerEl.textContent = formatDuration(Date.now() - recordStart);
+      if (timerText) timerText.textContent = formatDuration(Date.now() - recordStart);
     }, 250);
   };
 
