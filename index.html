@@ -103,6 +103,7 @@
     .cam-timer{position:absolute;z-index:3;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:#000a;border:1px solid rgba(255,255,255,.14);font:600 12px ui-monospace,Consolas,monospace;letter-spacing:.08em;backdrop-filter:blur(8px)}
     .cam-timer::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1s ease-in-out infinite}
     .cam-peer-log{position:absolute;z-index:4;left:12px;right:12px;bottom:12px;margin:0;padding:6px 9px;border-radius:10px;background:#000b;text-align:center}
+    .cam-notice{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;max-width:82%;color:#fff;font-size:15px;font-weight:600;line-height:1.45;text-align:center;text-shadow:0 2px 10px #000d,0 0 2px #000;background:transparent;pointer-events:none}
     .cam-bar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:34px;padding:16px 16px calc(18px + env(safe-area-inset-bottom));background:transparent}
     .cam-btn{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:58px;color:#dbe9f5;font-size:10.5px;letter-spacing:.06em}
     .cam-btn .cam-btn-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
@@ -277,6 +278,7 @@
       <div class="cam-stage">
         <video id="recorder-camera" autoplay muted playsinline></video>
         <audio id="remote-audio" autoplay playsinline></audio>
+        <p class="cam-notice" data-cam-notice hidden></p>
         <div class="cam-placeholder" data-cam-placeholder>
           <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h520q24 0 42 18t18 42v215l134-134q7-7 16.5-3.46T880-649v338q0 9.92-9.5 13.46Q861-294 854-301L720-435v215q0 24-18 42t-42 18H140Zm0-60h520v-520H140v520Zm0 0v-520 520Z"/></svg>
           <p data-cam-placeholder-text>Preview kamera akan tampil di sini setelah izin diberikan.</p>

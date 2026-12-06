@@ -30,6 +30,7 @@
       stopCameraPeer();
       stopCamera();
       closeSheet();
+      setCameraNotice("");
     }
     if (name === "mic") {
       const input = $("[data-room-input]");
@@ -220,6 +221,17 @@
     if (!el) return;
     el.textContent = text || "";
     el.hidden = !text;
+  };
+
+  // Notifikasi singkat di tengah layar kamera (tanpa background).
+  let camNoticeTimer = 0;
+  const setCameraNotice = (text) => {
+    const el = $("[data-cam-notice]");
+    if (!el) return;
+    clearTimeout(camNoticeTimer);
+    el.textContent = text || "";
+    el.hidden = !text;
+    if (text) camNoticeTimer = setTimeout(() => { el.hidden = true; }, 3200);
   };
 
   const setMicConnection = (state, detail = "") => {
@@ -890,7 +902,7 @@
   const startRecording = () => {
     if (!window.MediaRecorder) { setCameraLog("Browser tidak mendukung perekaman."); return; }
     if (!camera.stream) { setCameraLog("Kamera belum siap untuk merekam."); return; }
-    if (!remoteAudioStream) { setCameraLog("Mic lawan belum terhubung."); return; }
+    if (!remoteAudioStream) { setCameraNotice("Mic belum tersambung"); return; }
     const requested = camera.settings.format;
     const mimeType = mimeForFormat(requested);
     if (!mimeType) { setCameraLog("Format rekaman tidak didukung browser."); return; }
