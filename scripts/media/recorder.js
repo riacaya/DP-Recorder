@@ -1684,30 +1684,19 @@
   const drawWatermark = (ctx, width, height) => {
     if (!camera.settings.watermark) return;
     const time = formatStamp(new Date()).slice(11);
-    const lines = [geo.city ? `${geo.city} ${time}` : time];
+    const text = geo.city ? `${geo.city} ${time}` : time;
     const fontSize = Math.max(14, Math.round(width * 0.026));
-    const lineHeight = Math.round(fontSize * 1.35);
-    const pad = Math.round(fontSize * 0.6);
+    const pad = Math.round(fontSize * 0.8);
     ctx.save();
     ctx.font = `600 ${fontSize}px Arial, sans-serif`;
-    ctx.textBaseline = "top";
-    const textWidth = Math.max(...lines.map((line) => ctx.measureText(line).width));
-    const boxWidth = Math.min(width - pad * 2, textWidth + pad * 2);
-    const boxHeight = lineHeight * lines.length + pad * 1.2;
-    const x = pad;
-    const y = height - pad - boxHeight;
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    if (ctx.roundRect) {
-      ctx.beginPath();
-      ctx.roundRect(x, y, boxWidth, boxHeight, Math.round(fontSize * 0.5));
-      ctx.fill();
-    } else {
-      ctx.fillRect(x, y, boxWidth, boxHeight);
-    }
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    // Tanpa kotak: bayangan tipis agar tetap terbaca di atas video.
+    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+    ctx.shadowBlur = Math.round(fontSize * 0.55);
+    ctx.shadowOffsetY = 1;
     ctx.fillStyle = "#fff";
-    lines.forEach((line, index) => {
-      ctx.fillText(line, x + pad, y + pad * 0.6 + lineHeight * index);
-    });
+    ctx.fillText(text, width / 2, height - pad);
     ctx.restore();
   };
 
