@@ -25,20 +25,26 @@
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
-    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); setMicSheet(false); }
+    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); setMicSheet(false); clearTimeout(lan.fallbackTimer); stopLan(); }
     if (name !== "camera") {
       stopRecording();
       stopCameraPeer();
       stopCamera();
       closeSheet();
       setCameraNotice("");
+      stopLan();
     }
     if (name === "mic") {
       const input = $("[data-room-input]");
       if (input && !input.value && room.code) input.value = room.code;
       void startMic();
     }
-    if (name === "camera") { void startCamera(); void connectCameraPeer(); updateGuide(); }
+    if (name === "camera") {
+      void startCamera();
+      if (connMode !== "internet") startCameraLan();
+      if (connMode !== "lan") void connectCameraPeer();
+      updateGuide();
+    }
   };
 
   $$("[data-role]").forEach((button) =>
@@ -155,11 +161,210 @@
 
   const refreshPath = (pc, selector) => {
     const update = () => {
+      if (lan.connected) return;
       void detectConnectionPath(pc).then((path) => { if (path) setPathLabel(selector, path); });
     };
     update();
     setTimeout(update, 2000);
   };
+
+  /* ------------------------------------------------------------------ */
+  /* Mode LAN: signaling lewat bridge native (tanpa PeerJS/TURN)         */
+  /* ------------------------------------------------------------------ */
+  const CONN_MODE_KEY = "dpr-conn-mode";
+  const lanBridge = () => window.DPLan || null;
+  const lan = { pc: null, open: false, role: "", connected: false, fallbackTimer: 0, pendingIce: [] };
+  let connMode = "internet";
+  try {
+    const saved = localStorage.getItem(CONN_MODE_KEY);
+    if (saved === "auto" || saved === "internet" || saved === "lan") connMode = saved;
+  } catch (_) {}
+
+  const saveConnMode = (mode) => {
+    connMode = mode;
+    try { localStorage.setItem(CONN_MODE_KEY, mode); } catch (_) {}
+    $$("[data-conn-mode] button").forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.value === mode);
+    });
+  };
+
+  const lanSend = (message) => {
+    const bridge = lanBridge();
+    if (!bridge) return false;
+    try { return bridge.send(JSON.stringify(message)) === true; } catch (_) { return false; }
+  };
+
+  const resetLan = () => {
+    lan.pendingIce = [];
+    try { lan.pc?.close?.(); } catch (_) {}
+    lan.pc = null;
+    lan.connected = false;
+  };
+
+  const wireLanPc = (pc) => {
+    pc.onicecandidate = (event) => {
+      if (event.candidate) lanSend({ type: "ice", candidate: event.candidate.toJSON?.() || event.candidate });
+    };
+    pc.onconnectionstatechange = () => {
+      const state = pc.connectionState;
+      lan.connected = state === "connected";
+      if (state === "connected") {
+        setPathLabel(activeView === "camera" ? "[data-cam-path]" : "[data-mic-path]", "LAN");
+        if (activeView === "mic") { setMicConnection("connected"); setMicRecordUi(true); setMicLog(""); }
+        if (activeView === "camera") setCameraMicConnected(true);
+      }
+      if (state === "failed" || state === "closed") {
+        if (activeView === "mic") { setMicConnection("offline"); setMicRecordUi(false, false); }
+        if (activeView === "camera") setCameraMicConnected(false);
+      }
+    };
+    return pc;
+  };
+
+  const drainIce = async (pc) => {
+    const queued = lan.pendingIce.splice(0);
+    for (const candidate of queued) {
+      try { await pc.addIceCandidate(candidate); } catch (_) {}
+    }
+  };
+
+  const startMicLanOffer = async () => {
+    if (!mic.stream) return;
+    resetLan();
+    const pc = wireLanPc(new RTCPeerConnection({ iceServers: [] }));
+    lan.pc = pc;
+    const stream = mic.sendStream || mic.stream;
+    stream.getAudioTracks().forEach((track) => pc.addTrack(track, stream));
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    lanSend({ type: "offer", sdp: pc.localDescription });
+    setPathLabel("[data-mic-path]", "LAN");
+    setMicConnection("searching");
+    setMicLog("LAN: menunggu jawaban kamera…");
+  };
+
+  const maybeStartMicLanOffer = () => {
+    if (!lan.open || lan.role !== "client" || lan.pc || !mic.stream) return;
+    void startMicLanOffer();
+  };
+
+  const startMicLanDiscovery = () => {
+    const bridge = lanBridge();
+    if (!bridge) { setMicLog("Mode LAN hanya tersedia di APK."); return; }
+    setMicLog("Mencari kamera di Wi-Fi lokal…");
+    try { bridge.discover(); } catch (_) {}
+  };
+
+  const startCameraLan = () => {
+    const bridge = lanBridge();
+    if (!bridge) { setCameraLog("Mode LAN hanya tersedia di APK."); return; }
+    try {
+      const raw = bridge.startServer();
+      const info = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (info?.ip) setCameraLog(`LAN siap: ${info.ip}:${info.port}`);
+    } catch (_) {}
+  };
+
+  const stopLan = () => {
+    try { lanBridge()?.stop?.(); } catch (_) {}
+    lan.open = false;
+    resetLan();
+  };
+
+  const scheduleLanFallback = () => {
+    clearTimeout(lan.fallbackTimer);
+    if (connMode !== "auto" || !lanBridge()) return;
+    lan.fallbackTimer = setTimeout(() => {
+      if (!micConnected) startMicLanDiscovery();
+    }, 8000);
+  };
+
+  const handleCameraLan = async (message) => {
+    if (message.type === "offer") {
+      // Kandidat ICE yang tiba sebelum offer tetap dipakai.
+      const earlyIce = lan.pendingIce.splice(0);
+      resetLan();
+      const pc = wireLanPc(new RTCPeerConnection({ iceServers: [] }));
+      lan.pc = pc;
+      pc.ontrack = (event) => {
+        const stream = event.streams[0] || new MediaStream([event.track]);
+        remoteAudioStream = stream;
+        if (remoteAudio) { remoteAudio.srcObject = stream; playRemoteAudio(); }
+      };
+      await pc.setRemoteDescription(message.sdp);
+      for (const candidate of earlyIce) {
+        try { await pc.addIceCandidate(candidate); } catch (_) {}
+      }
+      await drainIce(pc);
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      lanSend({ type: "answer", sdp: pc.localDescription });
+    } else if (message.type === "ice") {
+      if (lan.pc?.remoteDescription) { try { await lan.pc.addIceCandidate(message.candidate); } catch (_) {} }
+      else lan.pendingIce.push(message.candidate);
+    } else if (message.type === "record-toggle") {
+      if (recordSession) stopRecording(); else startRecording();
+      lanSend({ type: "record-state", recording: !!recordSession });
+    }
+  };
+
+  const handleMicLan = async (message) => {
+    if (message.type === "answer") {
+      if (!lan.pc) return;
+      await lan.pc.setRemoteDescription(message.sdp);
+      await drainIce(lan.pc);
+    } else if (message.type === "ice") {
+      if (lan.pc?.remoteDescription) { try { await lan.pc.addIceCandidate(message.candidate); } catch (_) {} }
+      else lan.pendingIce.push(message.candidate);
+    } else if (message.type === "record-state") {
+      setMicRecordUi(true, Boolean(message.recording));
+    }
+  };
+
+  window.addEventListener("dplan:open", (event) => {
+    const role = event.detail?.role || "";
+    lan.open = true;
+    lan.role = role;
+    if (activeView === "camera" && role === "server") {
+      setCameraLog("");
+      lanSend({ type: "record-state", recording: !!recordSession });
+    }
+    if (activeView === "mic" && role === "client") maybeStartMicLanOffer();
+  });
+  window.addEventListener("dplan:message", (event) => {
+    let message = null;
+    try { message = typeof event.detail === "string" ? JSON.parse(event.detail) : event.detail; } catch (_) { return; }
+    if (activeView === "camera") void handleCameraLan(message);
+    else if (activeView === "mic") void handleMicLan(message);
+  });
+  window.addEventListener("dplan:close", () => {
+    lan.open = false;
+    resetLan();
+    if (activeView === "mic") { setMicConnection("offline"); setMicRecordUi(false, false); }
+    if (activeView === "camera") setCameraMicConnected(false);
+  });
+
+  $$("[data-conn-mode] button").forEach((button) => {
+    button.addEventListener("click", () => {
+      saveConnMode(button.dataset.value);
+      if (activeView === "camera") {
+        if (connMode === "internet") stopLan(); else startCameraLan();
+      } else if (activeView === "mic") {
+        if (connMode === "lan") startMicLanDiscovery();
+        else if (connMode === "internet") stopLan();
+        else scheduleLanFallback();
+      }
+    });
+  });
+  if (!lanBridge()) {
+    $$('[data-conn-mode] button[data-value="lan"]').forEach((button) => {
+      button.disabled = true;
+      button.title = "Hanya tersedia di APK";
+    });
+  }
+  $$("[data-conn-mode] button").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.value === connMode);
+  });
 
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
@@ -234,6 +439,7 @@
   let micPeer = null;
   let micCall = null;
   let micData = null;
+  let micConnected = false;
   let micRecording = false;
   let micPeerStarting = false;
   let micRetryTimer = 0;
@@ -391,6 +597,7 @@
     micPeerStarting = false;
     try { micCall?.close(); } catch (_) {}
     micCall = null;
+    micConnected = false;
     try { micData?.close(); } catch (_) {}
     micData = null;
     setMicRecordUi(false, false);
@@ -437,6 +644,8 @@
     micCall = call;
     call.on("stream", () => {
       if (micCall !== call) return;
+      micConnected = true;
+      clearTimeout(lan.fallbackTimer);
       setMicConnection("connected");
       setMicLog("");
       refreshPath(call.peerConnection, "[data-mic-path]");
@@ -444,11 +653,13 @@
     call.on("close", () => {
       if (micCall !== call) return;
       micCall = null;
+      micConnected = false;
       if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
     });
     call.on("error", () => {
       if (micCall !== call) return;
       micCall = null;
+      micConnected = false;
       if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
     });
     watchMicCall();
@@ -520,8 +731,10 @@
   };
 
   const broadcastRecordState = () => {
-    if (!cameraData?.open) return;
-    try { cameraData.send({ type: "record-state", recording: !!recordSession }); } catch (_) {}
+    if (cameraData?.open) {
+      try { cameraData.send({ type: "record-state", recording: !!recordSession }); } catch (_) {}
+    }
+    lanSend({ type: "record-state", recording: !!recordSession });
   };
 
   const connectCameraPeer = async () => {
@@ -838,8 +1051,13 @@
       };
       tick();
       updateMicUi("live");
-      void refreshPermissions();
-      void connectMicPeer();
+      if (connMode === "lan") {
+        startMicLanDiscovery();
+      } else {
+        void connectMicPeer();
+        if (connMode === "auto") scheduleLanFallback();
+      }
+      maybeStartMicLanOffer();
     } catch (error) {
       if (request !== mic.request) return;
       updateMicUi("denied", mediaErrorMessage(error));
@@ -863,6 +1081,7 @@
   });
 
   $("[data-mic-rec]")?.addEventListener("click", () => {
+    if (lan.open) { lanSend({ type: "record-toggle" }); return; }
     if (!micData?.open) return;
     try { micData.send({ type: "record-toggle" }); } catch (_) {}
   });

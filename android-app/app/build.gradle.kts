@@ -49,3 +49,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // WebSocket kecil untuk signaling LAN di perangkat.
+    implementation("org.java-websocket:Java-WebSocket:1.5.7")
+}

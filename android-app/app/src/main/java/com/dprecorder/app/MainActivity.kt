@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var webView: WebView
+    private lateinit var lanBridge: LanBridge
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +46,8 @@ class MainActivity : Activity() {
         }
         setContentView(R.layout.activity_main)
         webView = findViewById(R.id.webview)
+        lanBridge = LanBridge(applicationContext, webView)
+        webView.addJavascriptInterface(lanBridge, "DPLan")
         setupWebView()
         requestMissingPermissions()
         webView.loadUrl(appUrl(intent))
@@ -154,6 +157,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        lanBridge.stop()
         webView.destroy()
         super.onDestroy()
     }
