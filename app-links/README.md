@@ -15,8 +15,10 @@ https://riacaya.github.io/.well-known/assetlinks.json
 
 ## Cara deploy
 Repo user site `riacaya.github.io` sudah dibuat, berisi
-`.well-known/assetlinks.json`, dan GitHub Pages aktif untuk branch `main`.
-Salinan repo lokal ada di `riacaya.github.io/` (di-.gitignore oleh repo ini).
+`.well-known/assetlinks.json` dan file `.nojekyll` (wajib, agar folder
+tersembunyi `.well-known` ikut dipublikasikan), dan GitHub Pages aktif untuk
+branch `main`. Salinan repo lokal ada di `riacaya.github.io/` (di-.gitignore
+oleh repo ini).
 
 Setelah Pages selesai build, cek:
 ```
