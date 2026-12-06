@@ -493,35 +493,24 @@
   const updateMicUi = (state, detail = "") => {
     const orb = $("[data-mic-toggle]");
     const level = $("[data-mic-level]");
-    const title = $("[data-mic-title]");
+    const stateLabel = $("[data-mic-state]");
     const sub = $("[data-mic-sub]");
-    const dot = $("[data-mic-dot]");
-    const status = $("[data-mic-status]");
     const live = state === "live";
 
     orb.classList.toggle("is-muted", state === "muted");
     orb.classList.toggle("is-denied", state === "denied");
     level.classList.toggle("is-live", live);
     level.classList.toggle("is-paused", !live);
-    dot?.classList.toggle("is-on", live);
-    dot?.classList.toggle("is-off", !live);
+    if (stateLabel) stateLabel.textContent = live ? "MIC ON" : "MIC OFF";
 
     if (live) {
-      title.textContent = "Mikrofon aktif";
       sub.textContent = "";
-      if (status) status.textContent = "Mikrofon aktif";
     } else if (state === "muted") {
-      title.textContent = "Mikrofon dibisukan";
       sub.textContent = "Ketuk ikon mikrofon untuk mengaktifkan lagi.";
-      if (status) status.textContent = "Dibisukan (mute)";
     } else if (state === "denied") {
-      title.textContent = "Mikrofon tidak tersedia";
       sub.textContent = detail;
-      if (status) status.textContent = "Akses mikrofon gagal";
     } else {
-      title.textContent = "Menunggu mikrofon";
       sub.textContent = "Menyiapkan akses mikrofon…";
-      if (status) status.textContent = "Menyiapkan…";
     }
   };
 

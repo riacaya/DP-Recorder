@@ -70,7 +70,6 @@
     .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:8%!important;opacity:.22}
-    .mic-title{margin:8px 0 0;font-size:21px;font-weight:750;letter-spacing:-.01em}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
     .peer-log{margin:10px 0 0;max-width:300px;color:#ffb3ba;font:10.5px/1.4 ui-monospace,Consolas,monospace;text-align:center;word-break:break-word}
 
@@ -192,7 +191,6 @@
       .mic-orb{width:120px;height:120px}
       .mic-orb svg{width:44px;height:44px}
       .level{height:38px;margin-top:8px}
-      .mic-title{font-size:18px;margin-top:2px}
       .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
     }
@@ -236,7 +234,7 @@
     <section class="view view-mic" data-view="mic">
       <header class="topbar">
         <button class="icon-btn" data-back type="button" aria-label="Kembali">‹</button>
-        <span class="topbar-title">MICROPHONE</span>
+        <span class="topbar-title" data-mic-state>MIC OFF</span>
         <span class="pill" data-mic-conn><span class="dot"></span>Menunggu kamera</span>
       </header>
       <div class="mic-body">
@@ -249,7 +247,6 @@
             <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
         </div>
-        <h2 class="mic-title" data-mic-title>Mikrofon aktif</h2>
         <p class="mic-sub" data-mic-sub></p>
         <div class="room-card">
           <label class="room-label" for="room-input">Kode kamera</label>
