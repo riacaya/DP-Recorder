@@ -112,7 +112,7 @@
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:center;justify-content:space-between;gap:0;width:min(100%,320px);height:clamp(64px,12vh,96px);margin-top:16px;padding:0 2px}
+    .level{display:flex;align-items:center;justify-content:space-between;gap:0;width:min(100%,320px);height:clamp(64px,12vh,96px);margin-top:28px;padding:0 2px}
     .level span{flex:0 0 1px;width:1px;min-width:1px;max-width:1px;height:8%;border-radius:999px;background:linear-gradient(180deg,transparent 0%,var(--accent) 50%,transparent 100%);box-shadow:0 0 4px color-mix(in srgb,var(--accent) 35%,transparent);opacity:.7;transition:height .055s linear,opacity .2s ease;will-change:height}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:8%!important;opacity:.25}
@@ -270,7 +270,7 @@
       .role-credit{font-size:10px}
       .mic-body{justify-content:space-evenly;gap:2px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       .mic-orb{width:140px;height:140px}
-      .level{margin-top:8px}
+      .level{margin-top:16px}
       .room-row input{padding:8px 10px}
     }
     @media (max-height:620px){
