@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dprecorder.app",
+      "sha256_cert_fingerprints": [
+        "DB:58:37:45:51:0B:FD:1C:BA:58:7C:C3:52:87:9C:AF:77:E1:0E:CF:D1:0A:31:F6:48:60:95:E7:B6:1E:D2:E3"
+      ]
+    }
+  }
+]

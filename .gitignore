@@ -1,0 +1,14 @@
+# Android build
+android-app/.gradle/
+android-app/.kotlin/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+android-app/captures/
+
+# Secrets & signing (lokal saja)
+secrets/
+
+# OS
+Thumbs.db
+.DS_Store
