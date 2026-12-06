@@ -347,7 +347,14 @@
   window.addEventListener("dplan:close", () => {
     lan.open = false;
     resetLan();
-    if (activeView === "mic") { setMicConnection("offline"); setMicRecordUi(false, false); }
+    if (activeView === "mic") {
+      setMicConnection("offline");
+      setMicRecordUi(false, false);
+      // Coba temukan ulang: IP/port kamera bisa berubah.
+      if (connMode === "lan" || connMode === "auto") {
+        setTimeout(() => { if (!lan.open && activeView === "mic") startMicLanDiscovery(); }, 2500);
+      }
+    }
     if (activeView === "camera") setCameraMicConnected(false);
   });
 

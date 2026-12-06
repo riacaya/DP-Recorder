@@ -747,9 +747,19 @@ namespace DualPhoneRecorderShell
 
         public MdnsDiscovery(Action<string, int> onFound) { _onFound = onFound; }
 
+        private string _instance;
+        private string _target;
+        private int _port;
+        private readonly Dictionary<string, string> _addresses =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         public void Start()
         {
             if (_running) return;
+            _instance = null;
+            _target = null;
+            _port = 0;
+            _addresses.Clear();
             _udp = new UdpClient();
             _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
             _udp.ExclusiveAddressUse = false;
@@ -796,6 +806,7 @@ namespace DualPhoneRecorderShell
                     catch { }
                     next = DateTime.UtcNow.AddSeconds(2);
                 }
+
                 try
                 {
                     byte[] data = _udp.Receive(ref remote);
@@ -807,18 +818,23 @@ namespace DualPhoneRecorderShell
             }
         }
 
-        private static byte[] Query()
+        private byte[] Query()
         {
+            // Bertahap: PTR -> SRV instance -> A host. Menangani jawaban mDNS
+            // yang tidak menyertakan record tambahan sekaligus.
+            string name = _target ?? _instance ?? ServiceType;
+            int type = _target != null ? 1 : (_instance != null ? 33 : 12);
             var packet = new List<byte> { 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 };
-            foreach (string part in ServiceType.Split('.'))
+            foreach (string part in name.Split('.'))
             {
                 byte[] bytes = Encoding.ASCII.GetBytes(part);
                 packet.Add((byte)bytes.Length);
                 packet.AddRange(bytes);
             }
             packet.Add(0);
-            packet.Add(0); packet.Add(12); // PTR
-            packet.Add(0); packet.Add(1);  // IN
+            packet.Add((byte)(type >> 8));
+            packet.Add((byte)(type & 0xFF));
+            packet.Add(0); packet.Add(1); // IN
             return packet.ToArray();
         }
 
@@ -835,9 +851,6 @@ namespace DualPhoneRecorderShell
                 offset += 4;
                 if (offset > data.Length) return false;
             }
-            var addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            string target = null;
-            int port = 0;
             for (int i = 0; i < answers; i++)
             {
                 if (offset + 10 > data.Length) break;
@@ -850,7 +863,7 @@ namespace DualPhoneRecorderShell
                 if (offset > data.Length) break;
                 if (type == 1 && length == 4)
                 {
-                    addresses[name] = data[rdata] + "." + data[rdata + 1] + "." +
+                    _addresses[name] = data[rdata] + "." + data[rdata + 1] + "." +
                         data[rdata + 2] + "." + data[rdata + 3];
                 }
                 else if (type == 33 && length >= 6)
@@ -860,15 +873,26 @@ namespace DualPhoneRecorderShell
                     string srvTarget = ReadName(data, ref targetOffset);
                     if (!string.IsNullOrEmpty(srvTarget))
                     {
-                        target = srvTarget;
-                        port = srvPort;
+                        _target = srvTarget;
+                        _port = srvPort;
                     }
                 }
+                else if (type == 12)
+                {
+                    int instanceOffset = rdata;
+                    string instance = ReadName(data, ref instanceOffset);
+                    if (!string.IsNullOrEmpty(instance) &&
+                        instance.EndsWith("." + ServiceType, StringComparison.OrdinalIgnoreCase))
+                        _instance = instance;
+                }
             }
-            if (target == null || port <= 0 || !addresses.ContainsKey(target)) return false;
-            string ip = addresses[target];
-            Program.Log("mDNS ditemukan: " + ip + ":" + port);
-            _onFound(ip, port);
+            if (_target == null || _port <= 0 || !_addresses.ContainsKey(_target)) return false;
+            string ip = _addresses[_target];
+            Program.Log("mDNS ditemukan: " + ip + ":" + _port);
+            _onFound(ip, _port);
+            // Izinkan Start() berikutnya memakai query yang benar-benar baru.
+            _running = false;
+            try { _udp.Close(); } catch { }
             return true;
         }
 
