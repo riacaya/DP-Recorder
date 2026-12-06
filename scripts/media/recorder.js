@@ -634,6 +634,34 @@
   const RESOLUTIONS = { "720p": [1280, 720], "1080p": [1920, 1080], "4K": [3840, 2160] };
   const RATIOS = { "9:16": [9, 16], "3:4": [3, 4], "1:1": [1, 1], "4:3": [4, 3], "16:9": [16, 9] };
   const RATIO_STORAGE_KEY = "dpr-ratio";
+
+  // Orientasi file mengikuti posisi HP (tegak = potret, miring = lanskap).
+  // Rasio hanya memangkas area kamera di dalam orientasi itu.
+  const isDevicePortrait = () => {
+    const angle = window.screen?.orientation?.angle;
+    if (typeof angle === "number") return angle % 180 === 0;
+    const legacy = window.orientation;
+    if (typeof legacy === "number") return Math.abs(legacy) % 180 !== 90;
+    return true;
+  };
+
+  // Ukuran output dari resolusi + rasio, dibalik sesuai orientasi HP.
+  const outputSize = () => {
+    const [baseW, baseH] = RESOLUTIONS[camera.settings.resolution] || RESOLUTIONS["1080p"];
+    const longSide = Math.max(baseW, baseH);
+    const shortSide = Math.min(baseW, baseH);
+    const portrait = isDevicePortrait();
+    const ratio = RATIOS[camera.settings.ratio];
+    if (!ratio) {
+      return portrait ? [shortSide, longSide] : [longSide, shortSide];
+    }
+    let [rw, rh] = ratio;
+    if (!portrait) [rw, rh] = [rh, rw];
+    const aspect = rw / rh;
+    if (Math.abs(aspect - 1) < 0.001) return [shortSide, shortSide];
+    if (aspect > 1) return [longSide, Math.round(longSide / aspect)];
+    return [Math.round(longSide * aspect), longSide];
+  };
   const THEME_STORAGE_KEY = "dpr-theme";
   const camera = {
     stream: null,
@@ -655,7 +683,8 @@
     const width = stage.clientWidth;
     const height = stage.clientHeight;
     if (!width || !height) return;
-    const [rw, rh] = ratio;
+    let [rw, rh] = ratio;
+    if (!isDevicePortrait()) [rw, rh] = [rh, rw];
     let w = width;
     let h = w * rh / rw;
     if (h > height) { h = height; w = h * rw / rh; }
@@ -918,24 +947,7 @@
   const createRecordingVideoTrack = (sourceVideo, { delayMs = 0, fps = 30 } = {}) => {
     const srcWidth = sourceVideo.videoWidth || 1280;
     const srcHeight = sourceVideo.videoHeight || 720;
-    const [baseW, baseH] = RESOLUTIONS[camera.settings.resolution] || RESOLUTIONS["1080p"];
-    const longSide = Math.max(baseW, baseH);
-    const shortSide = Math.min(baseW, baseH);
-    const ratio = RATIOS[camera.settings.ratio];
-    let outWidth;
-    let outHeight;
-    if (ratio) {
-      const [rw, rh] = ratio;
-      if (rw < rh) { outHeight = longSide; outWidth = Math.round(longSide * rw / rh); }
-      else if (rw > rh) { outWidth = longSide; outHeight = Math.round(longSide * rh / rw); }
-      else { outWidth = outHeight = shortSide; }
-    } else if (srcHeight > srcWidth) {
-      outWidth = shortSide;
-      outHeight = longSide;
-    } else {
-      outWidth = longSide;
-      outHeight = shortSide;
-    }
+    const [outWidth, outHeight] = outputSize();
 
     const out = document.createElement("canvas");
     out.width = outWidth;
@@ -1308,6 +1320,8 @@
   });
   try { applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "senja"); } catch (_) { applyTheme("senja"); }
   window.addEventListener("resize", updateGuide);
+  window.addEventListener("orientationchange", updateGuide);
+  window.screen?.orientation?.addEventListener?.("change", updateGuide);
   void refreshPermissions();
 
   // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
