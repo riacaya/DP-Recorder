@@ -2,19 +2,28 @@ package com.dprecorder.app
 
 import android.Manifest
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.util.Log
 import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Shell WebView untuk Dual Phone Recorder.
@@ -39,6 +48,51 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var lanBridge: LanBridge
 
+    /** Simpan blob dari JS ke folder Download/DPR lewat MediaStore. */
+    private inner class FileSaver {
+        @JavascriptInterface
+        fun saveFile(filename: String, mimeType: String, base64: String): Boolean {
+            return try {
+                val cleanName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, cleanName)
+                        put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DPR")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: return false
+                    try {
+                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        contentResolver.update(uri, values, null, null)
+                    } catch (error: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "DPR",
+                    )
+                    dir.mkdirs()
+                    FileOutputStream(File(dir, cleanName)).use { it.write(bytes) }
+                }
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Disimpan di Download/DPR/$cleanName", Toast.LENGTH_SHORT).show()
+                }
+                true
+            } catch (error: Exception) {
+                Log.w(TAG, "gagal simpan $filename", error)
+                false
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -48,6 +102,7 @@ class MainActivity : Activity() {
         webView = findViewById(R.id.webview)
         lanBridge = LanBridge(applicationContext, webView)
         webView.addJavascriptInterface(lanBridge, "DPLan")
+        webView.addJavascriptInterface(FileSaver(), "AndroidFileSaver")
         setupWebView()
         requestMissingPermissions()
         webView.loadUrl(appUrl(intent))
@@ -138,7 +193,12 @@ class MainActivity : Activity() {
     }
 
     private fun requestMissingPermissions() {
-        val missing = REQUIRED.filter {
+        val required = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            REQUIRED + Manifest.permission.WRITE_EXTERNAL_STORAGE
+        } else {
+            REQUIRED
+        }
+        val missing = required.filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {

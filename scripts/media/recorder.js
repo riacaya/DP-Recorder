@@ -1347,6 +1347,37 @@
     ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
   };
 
+  // Simpan blob: di APK lewat bridge MediaStore (Download/DPR), di browser
+  // lewat tautan unduhan biasa.
+  const saveBlob = (blob, filename) => {
+    if (window.AndroidFileSaver?.saveFile) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        try {
+          const base64 = String(reader.result).split(",")[1] || "";
+          const ok = window.AndroidFileSaver.saveFile(
+            filename,
+            blob.type || "application/octet-stream",
+            base64,
+          );
+          if (!ok) setCameraLog("Gagal menyimpan file ke Download/DPR.");
+        } catch (error) {
+          setCameraLog("Gagal menyimpan file: " + (error?.message || error));
+        }
+      };
+      reader.readAsDataURL(blob);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  };
+
   const takePhoto = () => {
     if (!camera.stream || video.readyState < 2) { setCameraNotice("Kamera belum siap."); return; }
     const [width, height] = outputSize();
@@ -1359,14 +1390,7 @@
     canvas.toBlob((blob) => {
       if (!blob) return;
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `dual-phone-photo-${stamp}.jpg`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      saveBlob(blob, `dual-phone-photo-${stamp}.jpg`);
       const flash = $("[data-cam-flash]");
       if (flash) {
         flash.classList.remove("is-on");
@@ -1687,14 +1711,7 @@
       const extension = type.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunks, { type });
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `dual-phone-recording-${stamp}.${extension}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      saveBlob(blob, `dual-phone-recording-${stamp}.${extension}`);
       setCameraLog("");
     };
     recorder.start(1000);
