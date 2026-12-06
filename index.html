@@ -26,20 +26,21 @@
 
     /* ---------- Halaman pilih peran ---------- */
     .view-role{align-items:center;justify-content:center;gap:26px;padding:calc(28px + env(safe-area-inset-top)) 20px 28px;text-align:center}
-    .brand-logo{width:62px;height:62px;border-radius:50%;box-shadow:0 0 0 1px var(--line),0 14px 34px #0007}
-    .brand h1{margin:16px 0 6px;font-size:19px;letter-spacing:.16em;font-weight:800}
+    .brand-logo{width:96px;height:96px;border-radius:50%;box-shadow:0 0 0 1px var(--line),0 18px 40px #0009}
+    .brand h1{margin:18px 0 8px;font-size:21px;line-height:1.3;letter-spacing:.14em;font-weight:800}
     .brand p{margin:0;color:var(--muted);font-size:13.5px}
     .role-list{display:flex;flex-direction:column;gap:14px;width:100%;max-width:360px}
-    .role-card{display:grid;grid-template-columns:54px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;padding:17px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(150deg,rgba(255,255,255,.055),rgba(255,255,255,.015));color:var(--ink);text-align:left;transition:transform .16s ease,border-color .16s ease,background .16s ease}
+    .role-card{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:14px;width:100%;padding:17px;border:1px solid var(--line);border-radius:26px;background:linear-gradient(150deg,rgba(255,255,255,.055),rgba(255,255,255,.015));color:var(--ink);text-align:left;transition:transform .16s ease,border-color .16s ease,background .16s ease}
     .role-card:hover,.role-card:focus-visible{border-color:rgba(47,155,255,.5);background:linear-gradient(150deg,rgba(47,155,255,.14),rgba(255,255,255,.02));transform:translateY(-1px);outline:none}
-    .role-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:18px;color:#fff}
+    .role-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;color:#fff}
     .role-icon svg{width:28px;height:28px;fill:currentColor}
     .role-camera .role-icon{background:linear-gradient(135deg,#2f9bff,#1672df);box-shadow:0 10px 24px rgba(47,155,255,.28)}
     .role-mic .role-icon{background:linear-gradient(135deg,#35d07f,#1a9c5b);box-shadow:0 10px 24px rgba(53,208,127,.22)}
     .role-text strong{display:block;font-size:14px;letter-spacing:.08em}
     .role-text small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
-    .role-id{font:11px/1 ui-monospace,Consolas,monospace;color:var(--muted);padding:5px 8px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
     .role-foot{margin:0;color:var(--muted);font-size:11.5px;letter-spacing:.04em}
+    .role-credit{margin:0;color:var(--muted);font-size:11px;line-height:1.6;letter-spacing:.06em}
+    .role-credit strong{color:var(--accent);font-weight:700;letter-spacing:.08em}
 
     /* ---------- Top bar bersama ---------- */
     .topbar{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px 8px;min-height:56px}
@@ -210,7 +211,7 @@
     <section class="view view-role is-active" data-view="role">
       <header class="brand">
         <img class="brand-logo" src="assets/icon-192.png" alt="Dual Phone Recorder">
-        <h1>DUAL PHONE RECORDER</h1>
+        <h1>DUAL PHONE<br>RECORDER</h1>
         <p>Pilih perangkat yang ingin digunakan</p>
       </header>
       <div class="role-list">
@@ -222,7 +223,6 @@
             <strong>MODE KAMERA</strong>
             <small>HP untuk merekam video</small>
           </span>
-          <span class="role-id">dpr-cam-••••</span>
         </button>
         <button class="role-card role-mic" data-role="mic" type="button">
           <span class="role-icon" aria-hidden="true">
@@ -232,10 +232,10 @@
             <strong>MODE MICROPHONE</strong>
             <small>HP untuk merekam audio</small>
           </span>
-          <span class="role-id">dpr-mic-••••</span>
         </button>
       </div>
       <p class="role-foot">Dua HP terhubung langsung lewat WebRTC</p>
+      <p class="role-credit">By<br><strong>RiaCaya</strong></p>
     </section>
 
     <!-- ========== Halaman Mic ========== -->
