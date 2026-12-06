@@ -37,7 +37,7 @@
       if (input && !input.value && room.code) input.value = room.code;
       void startMic();
     }
-    if (name === "camera") { void startCamera(); void connectCameraPeer(); }
+    if (name === "camera") { void startCamera(); void connectCameraPeer(); updateGuide(); }
   };
 
   $$("[data-role]").forEach((button) =>
@@ -622,15 +622,51 @@
   /* Halaman Kamera                                                    */
   /* ------------------------------------------------------------------ */
   const RESOLUTIONS = { "720p": [1280, 720], "1080p": [1920, 1080], "4K": [3840, 2160] };
+  const RATIOS = { "9:16": [9, 16], "3:4": [3, 4], "1:1": [1, 1], "4:3": [4, 3], "16:9": [16, 9] };
+  const RATIO_STORAGE_KEY = "dpr-ratio";
   const camera = {
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, orientation: "auto", watermark: false },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", watermark: false },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
   const placeholderText = $("[data-cam-placeholder-text]");
+  const guide = $("[data-cam-guide]");
+
+  // Garis panduan area yang akan masuk file saat rasio bukan Fullscreen.
+  const updateGuide = () => {
+    if (!guide) return;
+    const ratio = RATIOS[camera.settings.ratio];
+    const stage = $(".cam-stage");
+    if (!ratio || activeView !== "camera" || !stage) { guide.hidden = true; return; }
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    if (!width || !height) return;
+    const [rw, rh] = ratio;
+    let w = width;
+    let h = w * rh / rw;
+    if (h > height) { h = height; w = h * rw / rh; }
+    guide.hidden = false;
+    guide.style.width = `${Math.round(w)}px`;
+    guide.style.height = `${Math.round(h)}px`;
+    guide.style.left = `${Math.round((width - w) / 2)}px`;
+    guide.style.top = `${Math.round((height - h) / 2)}px`;
+  };
+
+  const loadRatio = () => {
+    try {
+      const value = localStorage.getItem(RATIO_STORAGE_KEY);
+      return value === "full" || RATIOS[value] ? value : "full";
+    } catch (_) {
+      return "full";
+    }
+  };
+
+  const saveRatio = (value) => {
+    try { localStorage.setItem(RATIO_STORAGE_KEY, value); } catch (_) {}
+  };
 
   const stopCamera = () => {
     camera.request++;
@@ -811,12 +847,23 @@
     const srcWidth = sourceVideo.videoWidth || 1280;
     const srcHeight = sourceVideo.videoHeight || 720;
     const [baseW, baseH] = RESOLUTIONS[camera.settings.resolution] || RESOLUTIONS["1080p"];
-    const orientation = camera.settings.orientation;
-    const mode = orientation === "portrait" || orientation === "landscape"
-      ? orientation
-      : (srcHeight > srcWidth ? "portrait" : "landscape");
-    const outWidth = mode === "portrait" ? Math.min(baseW, baseH) : Math.max(baseW, baseH);
-    const outHeight = mode === "portrait" ? Math.max(baseW, baseH) : Math.min(baseW, baseH);
+    const longSide = Math.max(baseW, baseH);
+    const shortSide = Math.min(baseW, baseH);
+    const ratio = RATIOS[camera.settings.ratio];
+    let outWidth;
+    let outHeight;
+    if (ratio) {
+      const [rw, rh] = ratio;
+      if (rw < rh) { outHeight = longSide; outWidth = Math.round(longSide * rw / rh); }
+      else if (rw > rh) { outWidth = longSide; outHeight = Math.round(longSide * rh / rw); }
+      else { outWidth = outHeight = shortSide; }
+    } else if (srcHeight > srcWidth) {
+      outWidth = shortSide;
+      outHeight = longSide;
+    } else {
+      outWidth = longSide;
+      outHeight = shortSide;
+    }
 
     const out = document.createElement("canvas");
     out.width = outWidth;
@@ -1169,6 +1216,7 @@
       camera.settings[key] = value;
       $$("button", group).forEach((item) => item.classList.toggle("is-active", item === button));
       if (key === "resolution") $("[data-cam-res]").textContent = value;
+      if (key === "ratio") { saveRatio(value); updateGuide(); }
       if ((key === "resolution" || key === "fps") && camera.stream && !recordSession) {
         stopCamera();
         void startCamera();
@@ -1179,6 +1227,12 @@
   setOffsetValue(camera.settings.offset);
   renderGpsStatus();
   renderRoomUi();
+
+  camera.settings.ratio = loadRatio();
+  $$('[data-group="ratio"] button').forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.value === camera.settings.ratio);
+  });
+  window.addEventListener("resize", updateGuide);
   void refreshPermissions();
 
   // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
