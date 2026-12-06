@@ -535,7 +535,7 @@
 
   // QR harus memakai alamat publik, juga saat halaman dibundel di APK.
   const publicBase = () => {
-    if (location.hostname === "appassets.androidplatform.net") {
+    if (location.hostname === "appassets.androidplatform.net" || location.hostname === "app.local") {
       return "https://riacaya.github.io/DP-Recorder/";
     }
     return `${location.origin}${location.pathname}`;

@@ -27,6 +27,15 @@ foreach ($name in $files) {
 Copy-Item (Join-Path $RootDir "package\PASANG.ps1") $Stage -Force
 Copy-Item (Join-Path $RootDir "package\BACA.txt") $Stage -Force
 
+# Halaman web dibundel agar shell Windows bisa jalan offline (mode LAN).
+$WebStage = Join-Path $Stage "web"
+New-Item -ItemType Directory -Force -Path $WebStage | Out-Null
+Copy-Item (Join-Path $AppRoot "index.html") $WebStage -Force
+Copy-Item (Join-Path $AppRoot "panduan.html") $WebStage -Force
+Copy-Item (Join-Path $AppRoot "manifest.webmanifest") $WebStage -Force
+Copy-Item (Join-Path $AppRoot "scripts") $WebStage -Recurse -Force
+Copy-Item (Join-Path $AppRoot "assets") $WebStage -Recurse -Force
+
 # Setup.exe: pemasang sekali klik (shortcut desktop + ikon logo).
 $Csc = @(
     (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"),

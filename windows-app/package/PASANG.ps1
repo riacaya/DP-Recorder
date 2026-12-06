@@ -18,6 +18,8 @@ foreach ($name in $files) {
     $from = Join-Path $source $name
     if (Test-Path $from) { Copy-Item $from $target -Force }
 }
+$web = Join-Path $source "web"
+if (Test-Path $web) { Copy-Item $web $target -Recurse -Force }
 
 $exe = Join-Path $target "DualPhoneRecorder.exe"
 $ico = Join-Path $target "dprecorder.ico"

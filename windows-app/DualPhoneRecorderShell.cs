@@ -19,7 +19,8 @@ namespace DualPhoneRecorderShell
 {
     internal static class Program
     {
-        internal static string AppUrl = "https://riacaya.github.io/DP-Recorder/";
+        internal const string DefaultUrl = "https://riacaya.github.io/DP-Recorder/";
+        internal static string AppUrl = DefaultUrl;
         internal const string AppName = "Dual Phone Recorder";
         internal const int LanPort = 8765;
         private static string _logFile;
@@ -117,10 +118,28 @@ namespace DualPhoneRecorderShell
                 core.NewWindowRequested += OnNewWindowRequested;
                 core.NavigationCompleted += delegate (object s, CoreWebView2NavigationCompletedEventArgs ev)
                 {
-                    Program.Log("navigasi selesai: " + ev.IsSuccess + " (" + Program.AppUrl + ")");
+                    Program.Log("navigasi selesai: " + ev.IsSuccess + " (" + core.Source + ")");
                 };
                 core.DownloadStarting += OnDownloadStarting;
-                core.Navigate(Program.AppUrl);
+
+                // Halaman dibundel di folder "web" sebelah exe: bisa offline.
+                string localWeb = Path.Combine(
+                    Path.GetDirectoryName(Application.ExecutablePath) ?? ".",
+                    "web", "index.html");
+                if (File.Exists(localWeb) && Program.AppUrl == Program.DefaultUrl)
+                {
+                    string webRoot = Path.GetDirectoryName(localWeb);
+                    core.SetVirtualHostNameToFolderMapping(
+                        "app.local",
+                        webRoot,
+                        CoreWebView2HostResourceAccessKind.Allow);
+                    Program.Log("memuat web lokal: " + localWeb);
+                    core.Navigate("https://app.local/index.html");
+                }
+                else
+                {
+                    core.Navigate(Program.AppUrl);
+                }
             }
             catch (Exception ex)
             {
@@ -165,6 +184,7 @@ namespace DualPhoneRecorderShell
         private void OnNavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
         {
             if (e.Uri.StartsWith(Program.AppUrl, StringComparison.OrdinalIgnoreCase)) return;
+            if (e.Uri.StartsWith("https://app.local/", StringComparison.OrdinalIgnoreCase)) return;
             e.Cancel = true;
             try { System.Diagnostics.Process.Start(e.Uri); } catch { }
         }

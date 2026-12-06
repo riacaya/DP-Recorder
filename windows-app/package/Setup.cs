@@ -11,6 +11,19 @@ namespace DualPhoneRecorderSetup
     /// </summary>
     internal static class Program
     {
+        static void CopyFolder(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string file in Directory.GetFiles(from))
+            {
+                File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
+            }
+            foreach (string folder in Directory.GetDirectories(from))
+            {
+                CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
+            }
+        }
+
         [STAThread]
         static void Main()
         {
@@ -33,6 +46,11 @@ namespace DualPhoneRecorderSetup
                 {
                     string from = Path.Combine(source, name);
                     if (File.Exists(from)) File.Copy(from, Path.Combine(target, name), true);
+                }
+                string webSource = Path.Combine(source, "web");
+                if (Directory.Exists(webSource))
+                {
+                    CopyFolder(webSource, Path.Combine(target, "web"));
                 }
 
                 string exe = Path.Combine(target, "DualPhoneRecorder.exe");
