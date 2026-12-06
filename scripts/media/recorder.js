@@ -557,18 +557,18 @@
       const saved = JSON.parse(localStorage.getItem(MIC_FX_KEY) || "{}");
       return {
         volume: Math.max(0, Math.min(200, Number(saved.volume) || 100)),
-        echo: Boolean(saved.echo),
-        reverb: Boolean(saved.reverb),
+        echo: Math.max(0, Math.min(100, Number(saved.echoLevel ?? (saved.echo ? 40 : 0)))),
+        reverb: Math.max(0, Math.min(100, Number(saved.reverbLevel ?? (saved.reverb ? 35 : 0)))),
       };
     } catch (_) {
-      return { volume: 100, echo: false, reverb: false };
+      return { volume: 100, echo: 0, reverb: 0 };
     }
   };
   const savedFx = loadMicFx();
   const micFx = {
     volume: savedFx.volume / 100,
-    echo: savedFx.echo,
-    reverb: savedFx.reverb,
+    echo: savedFx.echo / 100,
+    reverb: savedFx.reverb / 100,
     gain: null,
     echoWet: null,
     reverbWet: null,
@@ -578,8 +578,8 @@
     try {
       localStorage.setItem(MIC_FX_KEY, JSON.stringify({
         volume: Math.round(micFx.volume * 100),
-        echo: micFx.echo,
-        reverb: micFx.reverb,
+        echoLevel: Math.round(micFx.echo * 100),
+        reverbLevel: Math.round(micFx.reverb * 100),
       }));
     } catch (_) {}
   };
@@ -607,23 +607,31 @@
     saveMicFx();
   };
 
-  const setMicEcho = (enabled) => {
-    micFx.echo = Boolean(enabled);
-    if (micFx.echoWet) micFx.echoWet.gain.value = micFx.echo ? 0.4 : 0;
-    $("[data-mic-echo]")?.setAttribute("aria-pressed", String(micFx.echo));
+  const setMicEcho = (percent) => {
+    const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    micFx.echo = value / 100;
+    if (micFx.echoWet) micFx.echoWet.gain.value = micFx.echo * 0.6;
+    const input = $("[data-mic-echo-level]");
+    const output = $("[data-mic-echo-value]");
+    if (input) input.value = String(value);
+    if (output) output.textContent = `${value}%`;
     saveMicFx();
   };
 
-  const setMicReverb = (enabled) => {
-    micFx.reverb = Boolean(enabled);
-    if (micFx.reverbWet) micFx.reverbWet.gain.value = micFx.reverb ? 0.35 : 0;
-    $("[data-mic-reverb]")?.setAttribute("aria-pressed", String(micFx.reverb));
+  const setMicReverb = (percent) => {
+    const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    micFx.reverb = value / 100;
+    if (micFx.reverbWet) micFx.reverbWet.gain.value = micFx.reverb * 0.5;
+    const input = $("[data-mic-reverb-level]");
+    const output = $("[data-mic-reverb-value]");
+    if (input) input.value = String(value);
+    if (output) output.textContent = `${value}%`;
     saveMicFx();
   };
 
   $("[data-mic-volume]")?.addEventListener("input", (event) => setMicVolume(event.target.value));
-  $("[data-mic-echo]")?.addEventListener("click", () => setMicEcho(!micFx.echo));
-  $("[data-mic-reverb]")?.addEventListener("click", () => setMicReverb(!micFx.reverb));
+  $("[data-mic-echo-level]")?.addEventListener("input", (event) => setMicEcho(event.target.value));
+  $("[data-mic-reverb-level]")?.addEventListener("input", (event) => setMicReverb(event.target.value));
 
   const updateMicUi = (state, detail = "") => {
     const orb = $("[data-mic-toggle]");
@@ -713,13 +721,13 @@
       const feedback = ctx.createGain();
       feedback.gain.value = 0.32;
       const echoWet = ctx.createGain();
-      echoWet.gain.value = micFx.echo ? 0.4 : 0;
+      echoWet.gain.value = micFx.echo * 0.6;
 
       // Reverb: konvolusi dengan impulse response sederhana.
       const reverb = ctx.createConvolver();
       reverb.buffer = createImpulse(ctx);
       const reverbWet = ctx.createGain();
-      reverbWet.gain.value = micFx.reverb ? 0.35 : 0;
+      reverbWet.gain.value = micFx.reverb * 0.5;
 
       source.connect(gain);
       gain.connect(analyser);

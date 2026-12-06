@@ -326,25 +326,6 @@
           <button class="sheet-close" data-mic-sheet-close type="button" aria-label="Tutup">×</button>
         </div>
         <div class="seg-row">
-          <span class="seg-label">Bisukan mikrofon</span>
-          <button class="switch" data-mic-mute aria-pressed="false" type="button" aria-label="Bisukan mikrofon"></button>
-        </div>
-        <div class="seg-row">
-          <span class="seg-label">Volume mic</span>
-          <div class="offset-control">
-            <input type="range" min="0" max="200" step="5" value="100" data-mic-volume aria-label="Volume mikrofon">
-            <output data-mic-volume-value>100%</output>
-          </div>
-        </div>
-        <div class="seg-row">
-          <span class="seg-label">Echo</span>
-          <button class="switch" data-mic-echo aria-pressed="false" type="button" aria-label="Echo"></button>
-        </div>
-        <div class="seg-row">
-          <span class="seg-label">Reverb</span>
-          <button class="switch" data-mic-reverb aria-pressed="false" type="button" aria-label="Reverb"></button>
-        </div>
-        <div class="seg-row">
           <span class="seg-label">Masukkan kode kamera</span>
           <div class="room-row">
             <input id="room-input" data-room-input placeholder="X7Q2M9" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -357,13 +338,38 @@
           </div>
         </div>
         <div class="seg-row">
+          <span class="seg-label">Bisukan mikrofon</span>
+          <button class="switch" data-mic-mute aria-pressed="false" type="button" aria-label="Bisukan mikrofon"></button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Volume mic</span>
+          <div class="offset-control">
+            <input type="range" min="0" max="200" step="5" value="100" data-mic-volume aria-label="Volume mikrofon">
+            <output data-mic-volume-value>100%</output>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Echo</span>
+          <div class="offset-control">
+            <input type="range" min="0" max="100" step="5" value="0" data-mic-echo-level aria-label="Level echo">
+            <output data-mic-echo-value>0%</output>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Reverb</span>
+          <div class="offset-control">
+            <input type="range" min="0" max="100" step="5" value="0" data-mic-reverb-level aria-label="Level reverb">
+            <output data-mic-reverb-value>0%</output>
+          </div>
+        </div>
+        <div class="seg-row">
           <span class="seg-label">Status koneksi</span>
           <strong class="mic-meta">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
             <span data-mic-settings-status>Menunggu kamera</span>
           </strong>
         </div>
-        <p class="sheet-note">Pengaturan mic dan koneksi lainnya menyusul.</p>
+        <p class="sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
       </div>
       <div class="scan-overlay hidden" data-scan-overlay>
         <video data-scan-video autoplay muted playsinline></video>
