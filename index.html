@@ -55,7 +55,7 @@
     .pill.is-live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 1.4s ease-in-out infinite}
 
     /* ---------- Halaman Mic ---------- */
-    .mic-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 24px calc(34px + env(safe-area-inset-bottom));text-align:center}
+    .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
     .mic-orb{position:relative;display:grid;place-items:center;width:168px;height:168px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#54b6ff,#1672df 72%);color:#fff;box-shadow:0 0 0 12px rgba(47,155,255,.08),0 0 70px rgba(47,155,255,.38);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
     .mic-orb:active{transform:scale(.97)}
@@ -196,10 +196,16 @@
       .recorder-shell{border:1px solid var(--line);border-radius:16px;height:min(880px,calc(100dvh - 40px));margin:20px 0}
       .role-card{padding:19px}
     }
-    @media (max-height:640px){
-      .mic-orb{width:132px;height:132px}
-      .mic-orb svg{width:48px;height:48px}
-      .mic-facts{margin-top:8px}
+    @media (max-height:760px){
+      .mic-body{justify-content:flex-start;gap:6px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+      .mic-orb{width:104px;height:104px}
+      .mic-orb svg{width:38px;height:38px}
+      .level{height:30px;margin-top:8px}
+      .mic-title{font-size:18px;margin-top:2px}
+      .room-card{margin-top:4px;padding:10px 11px}
+      .room-row input{padding:8px 10px}
+      .mic-facts{margin-top:4px;padding:10px 12px}
+      .ghost-btn{margin-top:4px;padding:8px 16px}
     }
   </style>
 </head>
@@ -270,8 +276,6 @@
         <p class="perm-line" data-perm-line hidden></p>
         <div class="mic-facts">
           <div class="fact"><span class="dot is-off" data-mic-dot></span><span data-mic-status>Izin mikrofon belum diberikan</span></div>
-          <div class="fact"><span class="dot is-off" data-mic-camera-dot></span><span>Kamera</span><strong data-mic-camera>Belum terhubung</strong></div>
-          <div class="fact"><span class="dot is-off"></span><span>Kode kamera</span><strong data-mic-room>–</strong></div>
         </div>
         <button class="ghost-btn" data-mic-reconnect type="button">Hubungkan ulang</button>
         <p class="peer-log" data-mic-log hidden></p>
