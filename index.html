@@ -141,6 +141,10 @@
     .switch[aria-pressed="true"]::after{transform:translateX(19px)}
     .gps-status{font:11px ui-monospace,Consolas,monospace;color:var(--muted);text-align:right;max-width:150px}
 
+    /* Panel QR tampil di tengah layar */
+    .room-sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(320px,calc(100vw - 36px));max-height:calc(100% - 32px);overflow:auto;border-radius:24px;box-shadow:0 24px 70px #000d;opacity:0;transform:translate(-50%,-46%) scale(.96);transition:transform .22s ease,opacity .22s ease,visibility 0s .22s}
+    .room-sheet.is-open{opacity:1;transform:translate(-50%,-50%) scale(1);transition:transform .22s ease,opacity .22s ease}
+
     /* ---------- Ruangan: kode & QR ---------- */
     .chip-room{color:#cfe8ff;border-color:rgba(47,155,255,.35);font-family:ui-monospace,Consolas,monospace;letter-spacing:.08em}
     .chip-room svg{width:12px;height:12px;fill:currentColor}
@@ -366,7 +370,7 @@
         </div>
         <p class="sheet-note">Rekaman menggabungkan video kamera + audio mic HP lawan, lalu diunduh sebagai file. MP4 dipakai bila browser mendukung; jika tidak, WebM. Lokasi watermark memakai GPS (deteksi BTS tidak tersedia di browser).</p>
       </div>
-      <div class="sheet" data-room-sheet inert aria-hidden="true">
+      <div class="sheet room-sheet" data-room-sheet inert aria-hidden="true">
         <div class="sheet-head">
           <h2>Ruangan kamera</h2>
           <button class="sheet-close" data-room-close type="button" aria-label="Tutup">×</button>
