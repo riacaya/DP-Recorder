@@ -189,7 +189,10 @@
 
     /* ---------- Ruangan: kode & QR ---------- */
     .room-card{width:100%;max-width:300px;margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03);text-align:left}
-    .room-label{display:block;margin-bottom:7px;color:var(--muted);font-size:10.5px;letter-spacing:.14em;font-weight:700}
+    .room-label{display:flex;align-items:center;gap:6px;margin-bottom:7px;color:var(--muted);font-size:10.5px;letter-spacing:.14em;font-weight:700}
+    .room-label svg{width:11px;height:11px;min-width:11px;fill:currentColor}
+    .room-actions button{display:flex;align-items:center;justify-content:center;gap:7px}
+    .room-actions button svg{width:12px;height:12px;min-width:12px;fill:currentColor}
     .room-row{display:flex;gap:7px}
     .room-row input{flex:1;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);color:var(--ink);font:600 13px ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
     .room-row input:focus{outline:none;border-color:var(--accent)}
@@ -305,14 +308,22 @@
           <div class="level" data-mic-level aria-hidden="true"></div>
         </div>
         <div class="room-card">
-          <label class="room-label" for="room-input">Masukkan kode kamera</label>
+          <label class="room-label" for="room-input">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.65 10A6 6 0 0 0 7 6a6 6 0 0 0 0 12 6 6 0 0 0 5.65-4H14v3h3v-3h2v-3h-6.35ZM7 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg>
+            Masukkan kode kamera
+          </label>
           <div class="room-row">
             <input id="room-input" data-room-input placeholder="X7Q2M9" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false">
-            <button data-room-connect type="button">Hubungkan</button>
           </div>
           <div class="room-actions">
-            <button data-room-scan type="button">Scan QR</button>
-            <button data-mic-reconnect type="button">Hubungkan ulang</button>
+            <button data-mic-reconnect type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8Zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3Z"/></svg>
+              Hubungkan ulang
+            </button>
+            <button data-room-scan type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg>
+              Scan QR
+            </button>
           </div>
         </div>
       </div>

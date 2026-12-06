@@ -617,6 +617,13 @@
   });
 
   $("[data-mic-reconnect]").addEventListener("click", () => {
+    const input = $("[data-room-input]");
+    const code = normalizeRoomCode(input?.value || "");
+    if (code) {
+      room.code = code;
+      saveRoomCode(code);
+      renderRoomUi();
+    }
     stopMicPeer();
     stopMic();
     void startMic();
@@ -1200,7 +1207,6 @@
     return true;
   };
 
-  $("[data-room-connect]")?.addEventListener("click", () => applyRoomCode(roomInput?.value || ""));
   roomInput?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
