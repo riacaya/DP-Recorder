@@ -55,6 +55,9 @@
     .role-text strong{display:block;font-size:14px;letter-spacing:.08em}
     .role-text small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
     .role-foot{margin:0;color:var(--muted);font-size:11.5px;letter-spacing:.04em}
+    .role-install{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-decoration:none}
+    .role-install svg{width:13px;height:13px;fill:var(--accent)}
+    .role-install:active{background:rgba(255,255,255,.1)}
     .role-credit{margin:0;color:var(--muted);font-size:11px;line-height:1.6;letter-spacing:.06em}
     .role-credit strong{color:var(--accent);font-weight:700;letter-spacing:.08em}
     .guide-btn{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:4;font-size:17px;font-weight:800}
@@ -287,6 +290,10 @@
         </button>
       </div>
       <p class="role-foot">Dua HP terhubung langsung lewat WebRTC</p>
+      <a class="role-install" href="download/DP-Recorder.apk" download="DP-Recorder.apk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11.2l4.6-4.6L18 11l-6 6-6-6 1.4-1.4L12 14.2V3ZM5 19h14v2H5v-2Z"/></svg>
+        Install APK
+      </a>
       <p class="role-credit">By<br><strong>RiaCaya</strong></p>
 
       <div class="sheet-backdrop" data-guide-backdrop></div>
