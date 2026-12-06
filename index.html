@@ -72,7 +72,7 @@
 
     /* ---------- Halaman Mic ---------- */
     .view-mic .topbar{justify-content:space-between;padding-left:12px;padding-right:12px}
-    .mic-labels{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:2px 24px 0}
+    .mic-labels{position:absolute;z-index:3;top:calc(60px + env(safe-area-inset-top));left:0;right:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:78%;padding:2px 24px 0;pointer-events:none}
     .mic-labels .chip{padding:1px 0;border:0;background:transparent;backdrop-filter:none}
     .mic-labels .chip svg{width:11px;height:11px;min-width:11px;fill:currentColor}
     .mic-labels .peer-log{display:flex;align-items:flex-start;gap:5px;margin:0;max-width:100%;text-align:left}
