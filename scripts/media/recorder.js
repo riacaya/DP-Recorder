@@ -1368,14 +1368,18 @@
     if (saver?.startFile && saver?.appendChunk && saver?.finishFile) {
       const token = saver.startFile(filename, blob.type || "application/octet-stream");
       if (!token) { setCameraLog("Gagal menyimpan file ke Download/DPR."); return; }
-      const chunkSize = 512 * 1024;
+      const chunkSize = 256 * 1024;
       try {
         for (let offset = 0; offset < blob.size; offset += chunkSize) {
           const chunk = blob.slice(offset, offset + chunkSize);
           const base64 = await blobToBase64(chunk);
           if (!saver.appendChunk(token, base64)) throw new Error("gagal menulis data");
         }
-        if (!saver.finishFile(token)) throw new Error("gagal menyelesaikan file");
+        const result = saver.finishFile(token);
+        let info = result;
+        try { info = typeof result === "string" ? JSON.parse(result) : result; } catch (_) {}
+        if (!info || info.ok === false) throw new Error("gagal menyelesaikan file");
+        if (info.saved === false) setCameraLog("Tersimpan di APK; gagal menyalin ke Download/DPR.");
       } catch (error) {
         try { saver.cancelFile?.(token); } catch (_) {}
         setCameraLog("Gagal menyimpan file: " + (error?.message || error));
@@ -1750,12 +1754,13 @@
   const settingsSheet = $("[data-sheet]");
   const roomSheet = $("[data-room-sheet]");
   const statusSheet = $("[data-status-sheet]");
+  const recordingsSheet = $("[data-recordings-sheet]");
   const sheetBackdrop = $("[data-sheet-backdrop]");
   let activeSheet = null;
   const openSheet = (target) => {
     if (!target) return;
     // Hanya satu panel kamera terbuka pada satu waktu.
-    [settingsSheet, roomSheet, statusSheet].forEach((sheet) => {
+    [settingsSheet, roomSheet, statusSheet, recordingsSheet].forEach((sheet) => {
       if (!sheet || sheet === target) return;
       sheet.classList.remove("is-open");
       sheet.inert = true;
@@ -1786,6 +1791,74 @@
     void refreshConnectionDetails();
   });
   $("[data-status-close]")?.addEventListener("click", closeSheet);
+
+  /* Rekaman lokal: file disimpan di APK lalu disalin ke Download/DPR. */
+  const formatBytes = (bytes) => {
+    const value = Number(bytes) || 0;
+    if (value < 1024) return `${value} B`;
+    if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
+    return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const renderRecordings = () => {
+    const list = $("[data-recordings-list]");
+    if (!list) return;
+    let items = [];
+    try {
+      items = JSON.parse(window.AndroidFileSaver?.listFiles?.() || "[]");
+    } catch (_) {
+      items = [];
+    }
+    list.replaceChildren();
+    if (!items.length) {
+      const empty = document.createElement("p");
+      empty.className = "qr-hint";
+      empty.textContent = "Belum ada rekaman tersimpan.";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "recording-item";
+      row.dataset.id = String(item.id);
+      const meta = document.createElement("div");
+      meta.className = "recording-meta";
+      const title = document.createElement("strong");
+      title.textContent = item.name;
+      const sub = document.createElement("small");
+      sub.textContent = `${formatBytes(item.size)} · ${item.status === "saved" ? "sudah disalin" : "tersimpan di APK"}`;
+      meta.append(title, sub);
+      const actions = document.createElement("div");
+      actions.className = "recording-actions";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.dataset.copy = "";
+      copy.textContent = item.status === "saved" ? "Simpan lagi" : "Simpan";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.dataset.delete = "";
+      remove.textContent = "Hapus";
+      actions.append(copy, remove);
+      row.append(meta, actions);
+      list.appendChild(row);
+    });
+  };
+
+  $("[data-recordings-open]")?.addEventListener("click", () => {
+    renderRecordings();
+    openSheet(recordingsSheet);
+  });
+  $("[data-recordings-close]")?.addEventListener("click", closeSheet);
+  $("[data-recordings-list]")?.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const id = Number(button.closest("[data-id]")?.dataset.id);
+    const saver = window.AndroidFileSaver;
+    if (!id || !saver) return;
+    if (button.hasAttribute("data-copy")) saver.copyFile(id);
+    if (button.hasAttribute("data-delete")) saver.deleteFile(id);
+    renderRecordings();
+  });
   sheetBackdrop.addEventListener("click", closeSheet);
 
   /* Kode ruang & QR. */
@@ -2102,6 +2175,7 @@
   };
   setInterval(() => { void refreshConnectionDetails(); }, 1500);
 
+  if (window.AndroidFileSaver?.listFiles) $("[data-recordings-open]")?.removeAttribute("hidden");
   renderCameraMeta();
   updateCaptureUi();
   setMicVolume(savedFx.volume);

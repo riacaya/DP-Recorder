@@ -119,12 +119,36 @@ namespace DualPhoneRecorderShell
                 {
                     Program.Log("navigasi selesai: " + ev.IsSuccess + " (" + Program.AppUrl + ")");
                 };
+                core.DownloadStarting += OnDownloadStarting;
                 core.Navigate(Program.AppUrl);
             }
             catch (Exception ex)
             {
                 Program.Log("init gagal: " + ex);
                 MessageBox.Show("WebView2 gagal dimulai:\n" + ex.Message, Program.AppName);
+            }
+        }
+
+        /// <summary>Unduhan (video/foto) langsung ke Download/DPR di Windows.</summary>
+        private void OnDownloadStarting(object sender, CoreWebView2DownloadStartingEventArgs e)
+        {
+            try
+            {
+                string name = Path.GetFileName(e.ResultFilePath);
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "Downloads", "DPR");
+                Directory.CreateDirectory(dir);
+                e.ResultFilePath = Path.Combine(dir, name);
+                var operation = e.DownloadOperation;
+                operation.StateChanged += delegate
+                {
+                    Program.Log("unduhan " + operation.State + ": " + e.ResultFilePath);
+                };
+            }
+            catch (Exception ex)
+            {
+                Program.Log("download gagal: " + ex.Message);
             }
         }
 

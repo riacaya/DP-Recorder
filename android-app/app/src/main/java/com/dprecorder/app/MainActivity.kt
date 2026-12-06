@@ -48,59 +48,54 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var lanBridge: LanBridge
 
-    private class PendingFile(val uri: Uri?, val stream: java.io.OutputStream, val displayName: String)
+    private class PendingFile(
+        val name: String,
+        val mime: String,
+        val stream: java.io.OutputStream,
+        val file: File,
+    )
+
+    private class RecordingsDb(context: android.content.Context) :
+        android.database.sqlite.SQLiteOpenHelper(context, "recordings.db", null, 1) {
+        override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE files(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, mime TEXT, size INTEGER, created INTEGER, status TEXT, path TEXT)"
+            )
+        }
+
+        override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    }
 
     /**
-     * Simpan blob dari JS ke folder Download/DPR lewat MediaStore.
-     *
-     * Video bisa puluhan MB, jadi dikirim bertahap (chunk base64) agar tidak
-     * menumpuk satu string raksasa di bridge.
+     * Simpan blob dari JS: tulis bertahap ke penyimpanan lokal APK, catat di
+     * SQLite, lalu salin ke Download/DPR. Kalau penyalinan gagal, file tetap
+     * ada di daftar Rekaman Lokal untuk dicoba lagi.
      */
     private inner class FileSaver {
         private val pending = java.util.Collections.synchronizedMap(HashMap<String, PendingFile>())
         private var counter = 0
+        private val db by lazy { RecordingsDb(applicationContext).writableDatabase }
+        private val dir = File(filesDir, "recordings").apply { mkdirs() }
 
         @JavascriptInterface
         fun startFile(filename: String, mimeType: String): String {
             return try {
                 val cleanName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 val token = "${System.currentTimeMillis()}-${++counter}"
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, cleanName)
-                        put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DPR")
-                        put(MediaStore.Downloads.IS_PENDING, 1)
-                    }
-                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: return ""
-                    val stream = contentResolver.openOutputStream(uri)
-                    if (stream == null) {
-                        contentResolver.delete(uri, null, null)
-                        return ""
-                    }
-                    pending[token] = PendingFile(uri, stream, cleanName)
-                } else {
-                    @Suppress("DEPRECATION")
-                    val dir = File(
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                        "DPR",
-                    )
-                    dir.mkdirs()
-                    pending[token] = PendingFile(null, FileOutputStream(File(dir, cleanName)), cleanName)
-                }
+                val file = File(dir, "$token-$cleanName")
+                pending[token] = PendingFile(cleanName, mimeType, FileOutputStream(file), file)
                 token
             } catch (error: Exception) {
-                Log.w(TAG, "startFile gagal: $filename", error)
+                Log.w(TAG, "startFile gagal", error)
                 ""
             }
         }
 
         @JavascriptInterface
         fun appendChunk(token: String, base64: String): Boolean {
-            val file = pending[token] ?: return false
+            val entry = pending[token] ?: return false
             return try {
-                file.stream.write(Base64.decode(base64, Base64.DEFAULT))
+                entry.stream.write(Base64.decode(base64, Base64.DEFAULT))
                 true
             } catch (error: Exception) {
                 Log.w(TAG, "appendChunk gagal", error)
@@ -109,40 +104,106 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun finishFile(token: String): Boolean {
-            val file = pending.remove(token) ?: return false
+        fun finishFile(token: String): String {
+            val entry = pending.remove(token) ?: return "{\"ok\":false}"
             return try {
-                file.stream.flush()
-                file.stream.close()
-                if (file.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-                    contentResolver.update(file.uri, values, null, null)
+                entry.stream.flush()
+                entry.stream.close()
+                val values = ContentValues().apply {
+                    put("name", entry.name)
+                    put("mime", entry.mime)
+                    put("size", entry.file.length())
+                    put("created", System.currentTimeMillis())
+                    put("status", "local")
+                    put("path", entry.file.absolutePath)
                 }
-                runOnUiThread {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Disimpan di Download/DPR/${file.displayName}",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                val id = db.insert("files", null, values)
+                val saved = copyToDownloads(entry.file, entry.name, entry.mime)
+                if (saved) {
+                    db.update(
+                        "files",
+                        ContentValues().apply { put("status", "saved") },
+                        "id=?",
+                        arrayOf(id.toString()),
+                    )
                 }
-                true
+                org.json.JSONObject().put("ok", true).put("id", id).put("saved", saved).toString()
             } catch (error: Exception) {
                 Log.w(TAG, "finishFile gagal", error)
-                if (file.uri != null) {
-                    try { contentResolver.delete(file.uri, null, null) } catch (_: Exception) {}
-                }
-                false
+                "{\"ok\":false}"
             }
         }
 
         @JavascriptInterface
         fun cancelFile(token: String): Boolean {
-            val file = pending.remove(token) ?: return false
-            try { file.stream.close() } catch (_: Exception) {}
-            if (file.uri != null) {
-                try { contentResolver.delete(file.uri, null, null) } catch (_: Exception) {}
-            }
+            val entry = pending.remove(token) ?: return false
+            try { entry.stream.close() } catch (_: Exception) {}
+            try { entry.file.delete() } catch (_: Exception) {}
             return true
+        }
+
+        @JavascriptInterface
+        fun listFiles(): String {
+            val result = org.json.JSONArray()
+            try {
+                db.query("files", null, null, null, null, null, "created DESC").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        result.put(
+                            org.json.JSONObject()
+                                .put("id", cursor.getLong(0))
+                                .put("name", cursor.getString(1))
+                                .put("mime", cursor.getString(2))
+                                .put("size", cursor.getLong(3))
+                                .put("created", cursor.getLong(4))
+                                .put("status", cursor.getString(5)),
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "listFiles gagal", error)
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
+        fun copyFile(id: Long): Boolean {
+            return try {
+                var name = ""
+                var mime = ""
+                var path = ""
+                db.query("files", arrayOf("name", "mime", "path"), "id=?", arrayOf(id.toString()), null, null, null).use { cursor ->
+                    if (!cursor.moveToFirst()) return false
+                    name = cursor.getString(0)
+                    mime = cursor.getString(1)
+                    path = cursor.getString(2)
+                }
+                val saved = copyToDownloads(File(path), name, mime)
+                if (saved) {
+                    db.update(
+                        "files",
+                        ContentValues().apply { put("status", "saved") },
+                        "id=?",
+                        arrayOf(id.toString()),
+                    )
+                }
+                saved
+            } catch (error: Exception) {
+                Log.w(TAG, "copyFile gagal", error)
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun deleteFile(id: Long): Boolean {
+            return try {
+                db.query("files", arrayOf("path"), "id=?", arrayOf(id.toString()), null, null, null).use { cursor ->
+                    if (cursor.moveToFirst()) File(cursor.getString(0)).delete()
+                }
+                db.delete("files", "id=?", arrayOf(id.toString())) > 0
+            } catch (error: Exception) {
+                Log.w(TAG, "deleteFile gagal", error)
+                false
+            }
         }
 
         /** Jalur lama untuk file kecil. */
@@ -154,7 +215,57 @@ class MainActivity : Activity() {
                 cancelFile(token)
                 return false
             }
-            return finishFile(token)
+            return finishFile(token).contains("\"ok\":true")
+        }
+
+        private fun copyToDownloads(file: File, name: String, mime: String): Boolean {
+            if (!file.exists()) return false
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, name)
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DPR")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: return false
+                    try {
+                        contentResolver.openOutputStream(uri)?.use { output ->
+                            file.inputStream().use { input -> input.copyTo(output) }
+                        }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        contentResolver.update(uri, values, null, null)
+                    } catch (error: Exception) {
+                        contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val target = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "DPR",
+                    ).apply { mkdirs() }
+                    var destination = File(target, name)
+                    var index = 1
+                    while (destination.exists()) {
+                        destination = File(target, "${index++}-$name")
+                    }
+                    file.copyTo(destination)
+                }
+                runOnUiThread {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Disimpan di Download/DPR/$name",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                true
+            } catch (error: Exception) {
+                Log.w(TAG, "salin ke Download gagal", error)
+                false
+            }
         }
     }
 
