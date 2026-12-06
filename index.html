@@ -186,8 +186,8 @@
     .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:0;background:var(--panel-bg);overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
     .settings-panel.is-open{transform:translateX(0);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
     .settings-panel .sheet-head{position:sticky;top:0;z-index:2;margin:0 -18px 10px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
-    .settings-panel .sheet-head h2{display:flex;align-items:center;gap:8px}
-    .settings-panel .sheet-head-icon{width:18px;height:18px;min-width:18px;fill:var(--accent)}
+    .sheet-head h2{display:flex;align-items:center;gap:8px}
+    .sheet-head-icon{width:18px;height:18px;min-width:18px;fill:var(--accent)}
     .switch{position:relative;width:46px;height:27px;border-radius:999px;background:#2a3a4a;transition:background .2s}
     .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s}
     .switch[aria-pressed="true"]{background:var(--accent)}
@@ -568,12 +568,15 @@
       </div>
       <div class="sheet room-sheet" data-room-sheet inert aria-hidden="true">
         <div class="sheet-head">
-          <h2>Ruangan kamera</h2>
+          <h2>
+            <svg class="sheet-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg>
+            Ruangan kamera
+          </h2>
           <button class="sheet-close" data-room-close type="button" aria-label="Tutup">×</button>
         </div>
         <div class="qr-wrap" data-room-qr></div>
         <span class="qr-code" data-room-code>------</span>
-        <p class="qr-hint">Scan QR dari HP mic, atau ketik kode ini di halaman mic.</p>
+        <p class="qr-hint">Scan QR atau Ketik di HP MIC</p>
         <div class="qr-actions">
           <button data-room-copy type="button">Salin kode</button>
           <button class="primary" data-room-new type="button">Kode baru</button>
