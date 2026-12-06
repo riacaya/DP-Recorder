@@ -120,6 +120,9 @@
     .seg button{padding:6px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:11px;transition:background .14s ease,color .14s ease,border-color .14s ease}
     .seg button.is-active{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:750}
     .sheet-note{margin:12px 0 0;color:#647d90;font-size:10.5px;line-height:1.5}
+    .offset-control{display:flex;align-items:center;gap:8px}
+    .offset-control input[type="range"]{width:118px;accent-color:var(--accent)}
+    .offset-control output{min-width:46px;text-align:right;font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 
     @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
     @keyframes orb-pulse{0%{transform:scale(.96);opacity:.8}70%{transform:scale(1.12);opacity:0}100%{transform:scale(1.12);opacity:0}}
@@ -263,6 +266,13 @@
             <button data-value="64" type="button">64k</button>
             <button data-value="128" class="is-active" type="button">128k</button>
             <button data-value="192" type="button">192k</button>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Offset audio</span>
+          <div class="offset-control">
+            <input type="range" min="0" max="400" step="10" value="0" data-offset aria-label="Offset audio">
+            <output data-offset-value>0 ms</output>
           </div>
         </div>
         <p class="sheet-note">Rekaman menggabungkan video kamera + audio mic HP lawan, lalu diunduh sebagai file. MP4 dipakai bila browser mendukung; jika tidak, WebM.</p>

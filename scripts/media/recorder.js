@@ -324,6 +324,7 @@
           }
           setCameraMicConnected(true);
           setCameraLog("");
+          setTimeout(() => { void estimateAndApplyOffset(); }, 1500);
         });
         call.on("close", () => {
           if (cameraCall !== call) return;
@@ -488,7 +489,7 @@
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128" },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0 },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
@@ -574,6 +575,87 @@
   const mimeForFormat = (format) =>
     (format === "mp4" ? mp4Mime() : webmMime()) || webmMime() || mp4Mime();
 
+  /* Offset audio: menunda video agar cocok dengan audio dari HP lawan. */
+  let offsetTouched = false;
+  const offsetInput = $("[data-offset]");
+  const offsetOutput = $("[data-offset-value]");
+
+  const setOffsetValue = (value) => {
+    const offset = Math.max(0, Math.min(400, Math.round(Number(value) || 0)));
+    camera.settings.offset = offset;
+    if (offsetInput) offsetInput.value = String(offset);
+    if (offsetOutput) offsetOutput.textContent = `${offset} ms`;
+  };
+
+  offsetInput?.addEventListener("input", () => {
+    offsetTouched = true;
+    setOffsetValue(offsetInput.value);
+  });
+
+  // Ring buffer frame video: output selalu tertinggal delayMs dari kamera.
+  const createDelayedVideoTrack = (sourceVideo, delayMs, fps = 30) => {
+    const width = sourceVideo.videoWidth || 1280;
+    const height = sourceVideo.videoHeight || 720;
+    const out = document.createElement("canvas");
+    out.width = width;
+    out.height = height;
+    const outCtx = out.getContext("2d", { alpha: false });
+    const frames = Math.max(2, Math.min(31, Math.round((delayMs / 1000) * fps) + 1));
+    const ring = Array.from({ length: frames }, () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      return { canvas, ctx: canvas.getContext("2d", { alpha: false }) };
+    });
+    ring.forEach((slot) => {
+      try { slot.ctx.drawImage(sourceVideo, 0, 0, width, height); } catch (_) {}
+    });
+    let index = 0;
+    let raf = 0;
+    let last = 0;
+    const step = 1000 / fps;
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      if (now - last < step) return;
+      last = now;
+      if (sourceVideo.readyState < 2) return;
+      ring[index].ctx.drawImage(sourceVideo, 0, 0, width, height);
+      index = (index + 1) % frames;
+      outCtx.drawImage(ring[index].canvas, 0, 0);
+    };
+    raf = requestAnimationFrame(tick);
+    const stream = out.captureStream(fps);
+    return {
+      stream,
+      stop: () => {
+        cancelAnimationFrame(raf);
+        stream.getTracks().forEach((track) => track.stop());
+      },
+    };
+  };
+
+  // Perkiraan offset dari RTT + jitter buffer audio WebRTC.
+  const estimateAndApplyOffset = async () => {
+    if (offsetTouched || recordSession) return;
+    const pc = cameraCall?.peerConnection;
+    if (!pc) return;
+    let rtt = 0;
+    let jitter = 0;
+    try {
+      const stats = await pc.getStats();
+      stats.forEach((report) => {
+        if (report.type === "remote-inbound-rtp" && report.kind === "audio" && typeof report.roundTripTime === "number") {
+          rtt = Math.max(rtt, report.roundTripTime * 1000);
+        }
+        if (report.type === "inbound-rtp" && report.kind === "audio" && report.jitterBufferDelay && report.jitterBufferEmittedCount) {
+          jitter = Math.max(jitter, (report.jitterBufferDelay / report.jitterBufferEmittedCount) * 1000);
+        }
+      });
+    } catch (_) {}
+    const estimate = Math.round(Math.min(400, Math.max(0, rtt / 2 + jitter)));
+    if (estimate > 0) setOffsetValue(estimate);
+  };
+
   const stopRecording = (discard = false) => {
     const session = recordSession;
     if (!session) return;
@@ -597,8 +679,17 @@
     if (requested === "mp4" && !mimeType.startsWith("video/mp4")) {
       setCameraLog("MP4 tidak didukung browser; merekam sebagai WebM.");
     }
+    const offset = Number(camera.settings.offset) || 0;
+    let delayed = null;
+    let videoTrack = camera.stream.getVideoTracks()[0];
+    if (offset > 0) {
+      delayed = createDelayedVideoTrack(video, offset);
+      const delayedTrack = delayed.stream.getVideoTracks()[0];
+      if (delayedTrack) videoTrack = delayedTrack;
+      else { delayed.stop(); delayed = null; }
+    }
     const stream = new MediaStream([
-      ...camera.stream.getVideoTracks(),
+      videoTrack,
       ...remoteAudioStream.getAudioTracks(),
     ]);
     let recorder;
@@ -609,17 +700,19 @@
         audioBitsPerSecond: (Number(camera.settings.bitrate) || 128) * 1000,
       });
     } catch (error) {
+      delayed?.stop();
       setCameraLog(`Gagal memulai rekaman: ${error?.name || "error"}`);
       return;
     }
     const chunks = [];
-    const session = { recorder, chunks, discard: false };
+    const session = { recorder, chunks, discard: false, cleanup: () => delayed?.stop() };
     recordSession = session;
     recorder.ondataavailable = (event) => {
       if (event.data?.size) chunks.push(event.data);
     };
     recorder.onerror = () => setCameraLog("Terjadi error saat merekam.");
     recorder.onstop = () => {
+      session.cleanup?.();
       if (session.discard || !chunks.length) return;
       const type = recorder.mimeType || mimeType;
       const extension = type.includes("mp4") ? "mp4" : "webm";
@@ -685,6 +778,8 @@
       }
     });
   });
+
+  setOffsetValue(camera.settings.offset);
 
   // Format default mengikuti dukungan browser: MP4 bila tersedia, jika tidak WebM.
   if (mp4Mime()) {
