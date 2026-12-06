@@ -30,6 +30,7 @@
       stopRecording();
       stopCameraPeer();
       stopCamera();
+      stopLocalMic();
       closeSheet();
       setCameraNotice("");
       stopLan();
@@ -41,6 +42,7 @@
     }
     if (name === "camera") {
       void startCamera();
+      applyAudioSource(camera.settings.audioSource);
       if (connMode !== "internet") startCameraLan();
       if (connMode !== "lan") void connectCameraPeer();
       updateGuide();
@@ -580,12 +582,8 @@
   };
 
   const setCameraMicConnected = (connected) => {
-    const chip = $("[data-cam-mic]");
-    if (!chip) return;
-    const text = $("[data-cam-mic-text]", chip);
-    if (text) text.textContent = connected ? "MIC CONNECTED" : "MIC OFF";
-    chip.classList.toggle("is-muted", !connected);
-    chip.classList.toggle("is-ok", connected);
+    remoteMicConnected = connected;
+    renderCameraMicLabel();
   };
 
   const createPeer = (id) => new Promise((resolve, reject) => {
@@ -871,6 +869,7 @@
     stopScan();
     stopMicPeer();
     stopCameraPeer();
+    stopLocalMic();
   });
 
   /* ------------------------------------------------------------------ */
@@ -1200,11 +1199,64 @@
     return [Math.round(longSide * aspect), longSide];
   };
   const THEME_STORAGE_KEY = "dpr-theme";
+  let localMicStream = null;
+  let remoteMicConnected = false;
+
+  const renderCameraMicLabel = () => {
+    const chip = $("[data-cam-mic]");
+    const text = $("[data-cam-mic-text]");
+    if (!chip || !text) return;
+    const local = camera.settings.audioSource === "local" && !!localMicStream;
+    const remote = camera.settings.audioSource === "remote" && remoteMicConnected;
+    text.textContent = local ? "MIC LOKAL" : (remote ? "MIC CONNECTED" : "MIC OFF");
+    chip.classList.toggle("is-muted", !local && !remote);
+    chip.classList.toggle("is-ok", local || remote);
+  };
+
+  const stopLocalMic = () => {
+    localMicStream?.getTracks().forEach((track) => track.stop());
+    localMicStream = null;
+    renderCameraMicLabel();
+  };
+
+  const startLocalMic = async () => {
+    if (localMicStream) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (camera.settings.audioSource !== "local" || activeView !== "camera") {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      localMicStream = stream;
+      stream.getAudioTracks().forEach((track) => track.addEventListener("ended", () => {
+        if (localMicStream !== stream) return;
+        stopLocalMic();
+        setCameraLog("Mic HP ini terputus.");
+      }));
+      renderCameraMicLabel();
+    } catch (error) {
+      setCameraLog(mediaErrorMessage(error));
+    }
+  };
+
+  const applyAudioSource = (source) => {
+    const value = source === "local" ? "local" : "remote";
+    if (recordSession) stopRecording();
+    camera.settings.audioSource = value;
+    if (remoteAudio) remoteAudio.muted = value === "local";
+    if (value === "local") {
+      if (activeView === "camera") void startLocalMic();
+    } else {
+      stopLocalMic();
+    }
+    renderCameraMicLabel();
+  };
+
   const camera = {
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", theme: "senja", watermark: false, captureMode: "video" },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", theme: "senja", watermark: false, captureMode: "video", audioSource: "remote" },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
@@ -1687,7 +1739,11 @@
   const startRecording = () => {
     if (!window.MediaRecorder) { setCameraLog("Browser tidak mendukung perekaman."); return; }
     if (!camera.stream) { setCameraLog("Kamera belum siap untuk merekam."); return; }
-    if (!remoteAudioStream) { setCameraNotice("Mic belum tersambung"); return; }
+    const audioStream = camera.settings.audioSource === "local" ? localMicStream : remoteAudioStream;
+    if (!audioStream) {
+      setCameraNotice(camera.settings.audioSource === "local" ? "Mic HP ini belum aktif" : "Mic belum tersambung");
+      return;
+    }
     const requested = camera.settings.format;
     const mimeType = mimeForFormat(requested);
     if (!mimeType) { setCameraLog("Format rekaman tidak didukung browser."); return; }
@@ -1701,7 +1757,7 @@
     if (!composedTrack) composer.stop();
     const stream = new MediaStream([
       videoTrack,
-      ...remoteAudioStream.getAudioTracks(),
+      ...audioStream.getAudioTracks(),
     ]);
     let recorder;
     try {
@@ -2056,6 +2112,7 @@
       if (key === "resolution") $("[data-cam-res]").textContent = value;
       if (key === "ratio") { saveRatio(value); updateGuide(); }
       if (key === "theme") applyTheme(value);
+      if (key === "audioSource") applyAudioSource(value);
       if ((key === "resolution" || key === "fps") && camera.stream && !recordSession) {
         stopCamera();
         void startCamera();
@@ -2178,6 +2235,7 @@
   if (window.AndroidFileSaver?.listFiles) $("[data-recordings-open]")?.removeAttribute("hidden");
   renderCameraMeta();
   updateCaptureUi();
+  applyAudioSource(camera.settings.audioSource);
   setMicVolume(savedFx.volume);
   setMicEcho(savedFx.echo);
   setMicReverb(savedFx.reverb);
