@@ -96,6 +96,8 @@
     .cam-labels .chip{padding:1px 0;border:0;background:transparent;backdrop-filter:none;text-shadow:0 1px 3px #000c;letter-spacing:.08em}
     .cam-labels .chip-room{pointer-events:auto}
     .cam-labels .chip i{box-shadow:0 0 8px var(--danger)}
+    .cam-labels .chip svg{width:11px;height:11px;min-width:11px;fill:currentColor}
+    .chip.is-ok{color:#c9f7e0}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:#0009;backdrop-filter:blur(8px);font-size:10.5px;letter-spacing:.06em;font-weight:700;white-space:nowrap}
     .chip i{width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1.2s ease-in-out infinite}
     .chip.is-muted{color:#ffd7db;border-color:rgba(255,77,94,.4)}
@@ -134,7 +136,7 @@
     .offset-control output{min-width:46px;text-align:right;font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 
     /* Panel setting penuh, muncul dari kanan */
-    .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:calc(18px + env(safe-area-inset-top));overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
+    .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:calc(6px + env(safe-area-inset-top));overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
     .settings-panel.is-open{transform:translateX(0);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
     .switch{position:relative;width:46px;height:27px;border-radius:999px;background:#2a3a4a;transition:background .2s}
     .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:transform .2s}
@@ -288,12 +290,18 @@
         </div>
         <div class="cam-labels">
           <span class="chip"><i></i>CAMERA</span>
-          <span class="chip is-muted" data-cam-mic>MIC OFF</span>
+          <span class="chip is-muted" data-cam-mic>
+            <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-400q-50 0-85-35t-35-85v-240q0-50 35-85t85-35q50 0 85 35t35 85v240q0 50-35 85t-85 35Zm0-240Zm-40 520v-123q-104-14-172-93t-68-184h80q0 83 58.5 141.5T480-320q83 0 141.5-58.5T680-520h80q0 105-68 184t-172 93v123h-80Zm40-360q17 0 28.5-11.5T520-520v-240q0-17-11.5-28.5T480-800q-17 0-28.5 11.5T440-760v240q0 17 11.5 28.5T480-480Z"/></svg>
+            <span data-cam-mic-text>MIC OFF</span>
+          </span>
           <button class="chip chip-room" data-room-open type="button" aria-label="Kode ruang dan QR">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg>
             <span data-room-chip>------</span>
           </button>
-          <span class="chip chip-res" data-cam-res>1080p</span>
+          <span class="chip chip-res">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3V4Zm2 2v9h14V6H5Zm5 13h4v2h-4v-2Z"/></svg>
+            <span data-cam-res>1080p</span>
+          </span>
         </div>
         <div class="cam-timer hidden" data-timer>00:00:00</div>
         <button class="audio-unlock hidden" data-audio-unlock type="button">🔊 Aktifkan suara mic</button>

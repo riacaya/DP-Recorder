@@ -264,8 +264,10 @@
   const setCameraMicConnected = (connected) => {
     const chip = $("[data-cam-mic]");
     if (!chip) return;
-    chip.textContent = connected ? "MIC CONNECTED" : "MIC OFF";
+    const text = $("[data-cam-mic-text]", chip);
+    if (text) text.textContent = connected ? "MIC CONNECTED" : "MIC OFF";
     chip.classList.toggle("is-muted", !connected);
+    chip.classList.toggle("is-ok", connected);
   };
 
   const createPeer = (id) => new Promise((resolve, reject) => {
