@@ -41,6 +41,7 @@
       void startMic();
     }
     if (name === "camera") {
+      ensureRoomCode();
       void startCamera();
       applyAudioSource(camera.settings.audioSource);
       if (connMode !== "internet") startCameraLan();
@@ -866,7 +867,7 @@
 
   const connectCameraPeer = async () => {
     if (activeView !== "camera" || cameraPeerStarting || cameraPeer?.open) return;
-    if (!room.code) regenerateRoomCode();
+    ensureRoomCode();
     cameraPeerStarting = true;
     try {
       cameraPeer = await createPeer(cameraPeerIdFor(room.code));
@@ -1986,6 +1987,8 @@
   const renderRoomUi = () => {
     $$("[data-room-code], [data-room-chip]").forEach((el) => { el.textContent = room.code || "------"; });
     $$("[data-mic-settings-code]").forEach((el) => { el.textContent = room.code || "–"; });
+    const urlEl = $("[data-room-url]");
+    if (urlEl) urlEl.textContent = room.code ? roomMicUrl() : "";
     const container = $("[data-room-qr]");
     if (!container || !room.code || !window.qrcode) return;
     try {
@@ -1996,6 +1999,14 @@
     } catch (_) {
       container.replaceChildren();
     }
+  };
+
+  const ensureRoomCode = () => {
+    if (!room.code) {
+      room.code = randomCode(ROOM_CODE_LENGTH);
+      saveRoomCode(room.code);
+    }
+    return room.code;
   };
 
   const regenerateRoomCode = () => {
