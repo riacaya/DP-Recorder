@@ -66,7 +66,7 @@
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:56px;margin-top:16px}
+    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:72px;margin-top:16px}
     .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:8%!important;opacity:.22}
@@ -158,7 +158,7 @@
     .room-row{display:flex;gap:7px}
     .room-row input{flex:1;min-width:0;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.25);color:var(--ink);font:600 13px ui-monospace,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase}
     .room-row input:focus{outline:none;border-color:var(--accent)}
-    .room-row button{padding:0 13px;border-radius:10px;background:var(--accent);color:#04121f;font-size:12px;font-weight:750;white-space:nowrap}
+    .room-row button{padding:0 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12px;font-weight:750;white-space:nowrap}
     .room-actions{display:flex;flex-direction:column;gap:7px;margin-top:7px}
     .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
     .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
@@ -187,10 +187,10 @@
       .role-card{padding:19px}
     }
     @media (max-height:760px){
-      .mic-body{justify-content:space-evenly;gap:6px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+      .mic-body{justify-content:space-evenly;gap:4px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       .mic-orb{width:140px;height:140px}
       .mic-orb svg{width:52px;height:52px}
-      .level{height:38px;margin-top:8px}
+      .level{height:50px;margin-top:8px}
       .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
     }
