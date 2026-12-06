@@ -87,6 +87,11 @@
       font:600 10px/1.45 ui-monospace,Consolas,monospace;
       letter-spacing:.06em;
     }
+    .mic-rec{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:transparent;transition:transform .16s ease,opacity .2s ease}
+    .mic-rec span{width:46px;height:46px;border-radius:50%;background:var(--danger);transition:border-radius .16s ease,transform .16s ease}
+    .mic-rec.is-recording span{border-radius:9px;transform:scale(.72)}
+    .mic-rec:disabled{opacity:.3}
+    .mic-rec:active{transform:scale(.96)}
     .mic-meta{display:flex;align-items:center;gap:5px;color:var(--muted);font:11px ui-monospace,Consolas,monospace}
     .mic-meta svg{width:11px;height:11px;min-width:11px;fill:currentColor}
     .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
@@ -310,6 +315,7 @@
           </button>
           <div class="level" data-mic-level aria-hidden="true"></div>
         </div>
+        <button class="mic-rec" data-mic-rec type="button" aria-pressed="false" aria-label="Mulai rekam" disabled><span></span></button>
         <div class="room-card">
           <label class="room-label" for="room-input">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.65 10A6 6 0 0 0 7 6a6 6 0 0 0 0 12 6 6 0 0 0 5.65-4H14v3h3v-3h2v-3h-6.35ZM7 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg>

@@ -170,11 +170,14 @@
 
   let micPeer = null;
   let micCall = null;
+  let micData = null;
+  let micRecording = false;
   let micPeerStarting = false;
   let micRetryTimer = 0;
   let micStateTimer = 0;
   let cameraPeer = null;
   let cameraCall = null;
+  let cameraData = null;
   let cameraPeerStarting = false;
   let cameraRetryTimer = 0;
   let remoteAudioStream = null;
@@ -285,6 +288,39 @@
     instance.on("error", onError);
   });
 
+  /* Kendali rekam jarak jauh (mic -> kamera) lewat DataConnection. */
+  const setMicRecordUi = (enabled, recording = micRecording) => {
+    micRecording = recording;
+    const button = $("[data-mic-rec]");
+    if (!button) return;
+    button.disabled = !enabled;
+    button.classList.toggle("is-recording", recording);
+    button.setAttribute("aria-pressed", String(recording));
+    button.setAttribute("aria-label", recording ? "Berhenti merekam" : "Mulai rekam");
+  };
+
+  const ensureMicData = () => {
+    if (!micPeer?.open || micData || !room.code) return;
+    let connection = null;
+    try { connection = micPeer.connect(cameraPeerIdFor(room.code), { reliable: true }); } catch (_) {}
+    if (!connection) return;
+    micData = connection;
+    connection.on("open", () => setMicRecordUi(true));
+    connection.on("data", (data) => {
+      if (data?.type === "record-state") setMicRecordUi(true, Boolean(data.recording));
+    });
+    connection.on("close", () => {
+      if (micData !== connection) return;
+      micData = null;
+      setMicRecordUi(false, false);
+    });
+    connection.on("error", () => {
+      if (micData !== connection) return;
+      micData = null;
+      setMicRecordUi(false, false);
+    });
+  };
+
   /* Sisi mic: memanggil kamera dan mengirim track audio. */
   const stopMicPeer = () => {
     clearTimeout(micRetryTimer);
@@ -294,6 +330,9 @@
     micPeerStarting = false;
     try { micCall?.close(); } catch (_) {}
     micCall = null;
+    try { micData?.close(); } catch (_) {}
+    micData = null;
+    setMicRecordUi(false, false);
     try { micPeer?.destroy(); } catch (_) {}
     micPeer = null;
     setMicConnection("idle");
@@ -351,6 +390,7 @@
       if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
     });
     watchMicCall();
+    ensureMicData();
   };
 
   const connectMicPeer = async () => {
@@ -398,6 +438,8 @@
     cameraPeerStarting = false;
     try { cameraCall?.close(); } catch (_) {}
     cameraCall = null;
+    try { cameraData?.close(); } catch (_) {}
+    cameraData = null;
     try { cameraPeer?.destroy(); } catch (_) {}
     cameraPeer = null;
     remoteAudioStream = null;
@@ -413,6 +455,11 @@
     if (activeView !== "camera") return;
     clearTimeout(cameraRetryTimer);
     cameraRetryTimer = setTimeout(() => { void connectCameraPeer(); }, delay);
+  };
+
+  const broadcastRecordState = () => {
+    if (!cameraData?.open) return;
+    try { cameraData.send({ type: "record-state", recording: !!recordSession }); } catch (_) {}
   };
 
   const connectCameraPeer = async () => {
@@ -451,6 +498,18 @@
           cameraCall = null;
           setCameraMicConnected(false);
         });
+      });
+      cameraPeer.on("connection", (connection) => {
+        if (cameraData && cameraData !== connection) { try { cameraData.close(); } catch (_) {} }
+        cameraData = connection;
+        connection.on("open", broadcastRecordState);
+        connection.on("data", (data) => {
+          if (data?.type !== "record-toggle") return;
+          if (recordSession) stopRecording(); else startRecording();
+          broadcastRecordState();
+        });
+        connection.on("close", () => { if (cameraData === connection) cameraData = null; });
+        connection.on("error", () => { if (cameraData === connection) cameraData = null; });
       });
       cameraPeer.on("error", (error) => {
         if (error?.type === "unavailable-id") {
@@ -614,6 +673,11 @@
     mic.muted = !mic.muted;
     mic.stream.getAudioTracks().forEach((track) => { track.enabled = !mic.muted; });
     updateMicUi(mic.muted ? "muted" : "live");
+  });
+
+  $("[data-mic-rec]")?.addEventListener("click", () => {
+    if (!micData?.open) return;
+    try { micData.send({ type: "record-toggle" }); } catch (_) {}
   });
 
   $("[data-mic-reconnect]").addEventListener("click", () => {
@@ -1036,6 +1100,7 @@
     timerEl.classList.add("hidden");
     if (timerText) timerText.textContent = "00:00:00";
     recButton.classList.remove("is-recording");
+    broadcastRecordState();
   };
 
   const startRecording = () => {
@@ -1101,6 +1166,7 @@
     recordTimer = setInterval(() => {
       if (timerText) timerText.textContent = formatDuration(Date.now() - recordStart);
     }, 250);
+    broadcastRecordState();
   };
 
   recButton.addEventListener("click", () => {
