@@ -375,23 +375,41 @@
     if (activeView === "camera") setCameraMicConnected(false);
   });
 
+  // Terapkan ulang koneksi + QR saat mode diganti.
+  const applyConnMode = () => {
+    if (activeView === "camera") {
+      if (recordSession) stopRecording();
+      if (connMode === "internet") stopLan(); else startCameraLan();
+      if (connMode === "lan") {
+        stopCameraPeer();
+      } else if (!cameraPeer) {
+        void connectCameraPeer();
+      }
+      renderRoomUi();
+    } else if (activeView === "mic") {
+      if (connMode === "internet") stopLan();
+      if (connMode === "lan") {
+        stopMicPeer();
+        startMicLanDiscovery();
+      } else {
+        if (!micPeer) { stopMicPeer(); void connectMicPeer(); }
+        if (connMode === "auto") scheduleLanFallback();
+      }
+    }
+  };
+
   $$("[data-conn-mode] button").forEach((button) => {
     button.addEventListener("click", () => {
       saveConnMode(button.dataset.value);
-      if (activeView === "camera") {
-        if (connMode === "internet") stopLan(); else startCameraLan();
-      } else if (activeView === "mic") {
-        if (connMode === "lan") startMicLanDiscovery();
-        else if (connMode === "internet") stopLan();
-        else scheduleLanFallback();
-      }
+      applyConnMode();
     });
   });
   if (!lanBridge()) {
-    $$('[data-conn-mode] button[data-value="lan"]').forEach((button) => {
+    $$('[data-conn-mode] button[data-value="lan"], [data-conn-mode] button[data-value="auto"]').forEach((button) => {
       button.disabled = true;
       button.title = "Hanya tersedia di APK";
     });
+    if (connMode !== "internet") saveConnMode("internet");
   }
   $$("[data-conn-mode] button").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.value === connMode);
