@@ -305,7 +305,6 @@
   const setMicConnection = (state, detail = "") => {
     const chip = $("[data-mic-conn]");
     const chipText = $("[data-mic-conn-text]");
-    const settingsStatus = $("[data-mic-settings-status]");
     const labels = {
       idle: "Menunggu kamera",
       searching: "Mencari kamera…",
@@ -317,7 +316,6 @@
     if (chipText) chipText.textContent = label;
     chip?.classList.toggle("is-ok", state === "connected");
     chip?.classList.toggle("is-live", state === "searching");
-    if (settingsStatus) settingsStatus.textContent = label;
   };
 
   const setCameraMicConnected = (connected) => {
@@ -1366,6 +1364,7 @@
   /* Sheet (pengaturan & ruangan). */
   const settingsSheet = $("[data-sheet]");
   const roomSheet = $("[data-room-sheet]");
+  const statusSheet = $("[data-status-sheet]");
   const sheetBackdrop = $("[data-sheet-backdrop]");
   let activeSheet = null;
   const openSheet = (target) => {
@@ -1385,10 +1384,12 @@
     target.inert = true;
     target.setAttribute("aria-hidden", "true");
   };
-  $("[data-settings]").addEventListener("click", () => { openSheet(settingsSheet); void refreshConnectionDetails(); });
+  $("[data-settings]").addEventListener("click", () => openSheet(settingsSheet));
   $("[data-sheet-close]").addEventListener("click", closeSheet);
   $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
   $("[data-room-close]")?.addEventListener("click", closeSheet);
+  $("[data-status-open]")?.addEventListener("click", () => { openSheet(statusSheet); void refreshConnectionDetails(); });
+  $("[data-status-close]")?.addEventListener("click", closeSheet);
   sheetBackdrop.addEventListener("click", closeSheet);
 
   /* Kode ruang & QR. */
@@ -1470,15 +1471,21 @@
 
   /* Panel pengaturan mic. */
   const micSheet = $("[data-mic-sheet]");
+  const micStatusSheet = $("[data-mic-status-sheet]");
   const micSheetBackdrop = $("[data-mic-sheet-backdrop]");
-  const setMicSheet = (open) => {
-    if (!micSheet) return;
-    micSheet.classList.toggle("is-open", open);
+  const setMicSheet = (open, target = micSheet) => {
+    [micSheet, micStatusSheet].forEach((sheet) => {
+      if (!sheet) return;
+      const show = open && sheet === target;
+      sheet.classList.toggle("is-open", show);
+      sheet.inert = !show;
+      sheet.setAttribute("aria-hidden", String(!show));
+    });
     micSheetBackdrop?.classList.toggle("is-open", open);
-    micSheet.inert = !open;
-    micSheet.setAttribute("aria-hidden", String(!open));
   };
-  $("[data-mic-settings]")?.addEventListener("click", () => { setMicSheet(true); void refreshConnectionDetails(); });
+  $("[data-mic-settings]")?.addEventListener("click", () => setMicSheet(true));
+  $("[data-mic-status-open]")?.addEventListener("click", () => { setMicSheet(true, micStatusSheet); void refreshConnectionDetails(); });
+  $("[data-mic-status-close]")?.addEventListener("click", () => setMicSheet(false));
   $("[data-mic-sheet-close]")?.addEventListener("click", () => setMicSheet(false));
   micSheetBackdrop?.addEventListener("click", () => setMicSheet(false));
   $("[data-mic-mute]")?.addEventListener("click", () => {
@@ -1627,7 +1634,7 @@
   }
 
   /* Detail koneksi di panel setting kamera & mic. */
-  const connRoots = { camera: $("[data-sheet]"), mic: $("[data-mic-sheet]") };
+  const connRoots = { camera: $("[data-status-sheet]"), mic: $("[data-mic-status-sheet]") };
   let connPrev = { bytes: 0, time: 0 };
 
   const audioStats = async (pc) => {

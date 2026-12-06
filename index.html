@@ -61,6 +61,9 @@
     .guide-sheet{display:flex;flex-direction:column;padding:0;overflow:hidden}
     .guide-sheet .sheet-head{position:static;margin:0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
     .guide-frame{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--panel-bg)}
+    .panel-action{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:6px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12px;font-weight:700}
+    .panel-action svg{width:13px;height:13px;fill:currentColor}
+    .status-sheet .seg-row:last-child{border-bottom:0}
 
     /* ---------- Top bar bersama ---------- */
     .topbar{display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px 8px;min-height:56px}
@@ -383,13 +386,26 @@
             <output data-mic-reverb-value>0%</output>
           </div>
         </div>
+        <button class="panel-action" data-mic-status-open type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+          Cek Status
+        </button>
+        <p class="sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
+      </div>
+      <div class="sheet room-sheet status-sheet" data-mic-status-sheet inert aria-hidden="true">
+        <div class="sheet-head">
+          <h2>
+            <svg class="sheet-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+            Status Koneksi
+          </h2>
+          <button class="sheet-close" data-mic-status-close type="button" aria-label="Tutup">×</button>
+        </div>
         <div class="seg-row"><span class="seg-label">Peer mic</span><strong class="mic-meta"><span data-field="peer">–</span></strong></div>
         <div class="seg-row"><span class="seg-label">Kamera</span><strong class="mic-meta"><span data-field="camera">–</span></strong></div>
         <div class="seg-row"><span class="seg-label">Jalur</span><strong class="mic-meta"><span data-field="path">–</span></strong></div>
         <div class="seg-row"><span class="seg-label">RTT · jitter</span><strong class="mic-meta"><span data-field="rtp">–</span></strong></div>
         <div class="seg-row"><span class="seg-label">Hilang · bitrate</span><strong class="mic-meta"><span data-field="stream">–</span></strong></div>
         <div class="seg-row"><span class="seg-label">Kendali rekam</span><strong class="mic-meta"><span data-field="control">–</span></strong></div>
-        <p class="sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
       </div>
       <div class="scan-overlay hidden" data-scan-overlay>
         <video data-scan-video autoplay muted playsinline></video>
@@ -544,13 +560,10 @@
           <span class="seg-label">GPS</span>
           <strong class="gps-status" data-gps-status>Nonaktif</strong>
         </div>
-        <div class="seg-row"><span class="seg-label">Kode ruang</span><strong class="mic-meta"><span data-field="room">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">Peer kamera</span><strong class="mic-meta"><span data-field="peer">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">Mic</span><strong class="mic-meta"><span data-field="mic">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">Jalur</span><strong class="mic-meta"><span data-field="path">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">RTT · jitter</span><strong class="mic-meta"><span data-field="rtp">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">Hilang · bitrate</span><strong class="mic-meta"><span data-field="stream">–</span></strong></div>
-        <div class="seg-row"><span class="seg-label">Kendali jarak jauh</span><strong class="mic-meta"><span data-field="control">–</span></strong></div>
+        <button class="panel-action" data-status-open type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+          Cek Status
+        </button>
         <p class="sheet-note sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
       </div>
       <div class="sheet room-sheet" data-room-sheet inert aria-hidden="true">
@@ -565,6 +578,22 @@
           <button data-room-copy type="button">Salin kode</button>
           <button class="primary" data-room-new type="button">Kode baru</button>
         </div>
+      </div>
+      <div class="sheet room-sheet status-sheet" data-status-sheet inert aria-hidden="true">
+        <div class="sheet-head">
+          <h2>
+            <svg class="sheet-head-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+            Status Koneksi
+          </h2>
+          <button class="sheet-close" data-status-close type="button" aria-label="Tutup">×</button>
+        </div>
+        <div class="seg-row"><span class="seg-label">Kode ruang</span><strong class="mic-meta"><span data-field="room">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">Peer kamera</span><strong class="mic-meta"><span data-field="peer">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">Mic</span><strong class="mic-meta"><span data-field="mic">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">Jalur</span><strong class="mic-meta"><span data-field="path">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">RTT · jitter</span><strong class="mic-meta"><span data-field="rtp">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">Hilang · bitrate</span><strong class="mic-meta"><span data-field="stream">–</span></strong></div>
+        <div class="seg-row"><span class="seg-label">Kendali jarak jauh</span><strong class="mic-meta"><span data-field="control">–</span></strong></div>
       </div>
     </section>
   </div>
