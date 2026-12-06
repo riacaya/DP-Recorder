@@ -81,6 +81,7 @@
     .view-camera{background:#000}
     .cam-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#02080e}
     #recorder-camera{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#02080e}
+    #remote-audio{display:none}
     .cam-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;color:var(--muted);text-align:center}
     .cam-placeholder svg{width:54px;height:54px;fill:currentColor;opacity:.7}
     .cam-placeholder p{margin:0;font-size:12.5px;max-width:240px;line-height:1.5}
@@ -188,7 +189,7 @@
         <p class="mic-sub" data-mic-sub>Suara HP ini akan dikirim ke HP kamera.</p>
         <div class="mic-facts">
           <div class="fact"><span class="dot is-off" data-mic-dot></span><span data-mic-status>Izin mikrofon belum diberikan</span></div>
-          <div class="fact"><span class="dot is-off"></span><span>Kamera</span><strong>Belum terhubung</strong></div>
+          <div class="fact"><span class="dot is-off" data-mic-camera-dot></span><span>Kamera</span><strong data-mic-camera>Belum terhubung</strong></div>
           <div class="fact"><span class="dot is-off"></span><span>ID perangkat</span><strong>rc-mic-99</strong></div>
         </div>
         <button class="ghost-btn" data-mic-reconnect type="button">Hubungkan ulang</button>
@@ -199,6 +200,7 @@
     <section class="view view-camera" data-view="camera">
       <div class="cam-stage">
         <video id="recorder-camera" autoplay muted playsinline></video>
+        <audio id="remote-audio" autoplay playsinline></audio>
         <div class="cam-placeholder" data-cam-placeholder>
           <svg viewBox="0 -960 960 960" aria-hidden="true"><path d="M140-160q-24 0-42-18t-18-42v-520q0-24 18-42t42-18h520q24 0 42 18t18 42v215l134-134q7-7 16.5-3.46T880-649v338q0 9.92-9.5 13.46Q861-294 854-301L720-435v215q0 24-18 42t-42 18H140Zm0-60h520v-520H140v520Zm0 0v-520 520Z"/></svg>
           <p data-cam-placeholder-text>Preview kamera akan tampil di sini setelah izin diberikan.</p>
@@ -259,11 +261,12 @@
             <button data-value="192" type="button">192k</button>
           </div>
         </div>
-        <p class="sheet-note">Tahap UI: preview kamera dan level mikrofon sudah aktif. Koneksi PeerJS dan perekaman gabungan menyusul.</p>
+        <p class="sheet-note">Koneksi mikrofon HP lain lewat PeerJS aktif. Perekaman gabungan video + audio menyusul.</p>
       </div>
     </section>
   </div>
 
+  <script src="scripts/vendor/peerjs-adapter.js"></script>
   <script src="scripts/media/recorder.js"></script>
 </body>
 </html>

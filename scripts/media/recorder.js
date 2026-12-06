@@ -24,14 +24,15 @@
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
-    if (name !== "mic") stopMic();
+    if (name !== "mic") { stopMicPeer(); stopMic(); }
     if (name !== "camera") {
+      stopCameraPeer();
       stopCamera();
       stopTimer();
       closeSheet();
     }
     if (name === "mic") void startMic();
-    if (name === "camera") void startCamera();
+    if (name === "camera") { void startCamera(); void connectCameraPeer(); }
   };
 
   $$("[data-role]").forEach((button) =>
@@ -52,6 +53,274 @@
     if (!navigator.mediaDevices?.getUserMedia) return "Browser tidak mendukung akses kamera/mikrofon.";
     return name ? `Gagal membuka media (${name}).` : "Gagal membuka media.";
   };
+
+  /* ------------------------------------------------------------------ */
+  /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
+  /* ------------------------------------------------------------------ */
+  const CAMERA_PEER_ID = "rc-camera-99";
+  const MIC_PEER_ID = "rc-mic-99";
+  // Server ICE mengikuti konfigurasi CallMe (STUN + TURN) agar koneksi tetap
+  // jalan ketika HP dan PC berada di jaringan yang berbeda.
+  const PEER_OPTIONS = {
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun.relay.metered.ca:80" },
+        { urls: "turn:global.relay.metered.ca:80", username: "466494188ac3580fb1c6df34", credential: "f8Qc+SUXdyhuVIgB" },
+        { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "466494188ac3580fb1c6df34", credential: "f8Qc+SUXdyhuVIgB" },
+        { urls: "turn:global.relay.metered.ca:443", username: "466494188ac3580fb1c6df34", credential: "f8Qc+SUXdyhuVIgB" },
+        { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "466494188ac3580fb1c6df34", credential: "f8Qc+SUXdyhuVIgB" },
+      ],
+      iceTransportPolicy: "all",
+      sdpSemantics: "unified-plan",
+    },
+  };
+
+  let micPeer = null;
+  let micCall = null;
+  let micPeerStarting = false;
+  let micRetryTimer = 0;
+  let micStateTimer = 0;
+  let cameraPeer = null;
+  let cameraCall = null;
+  let cameraPeerStarting = false;
+  let cameraRetryTimer = 0;
+  let remoteAudioStream = null;
+  let silentCtx = null;
+  const remoteAudio = document.getElementById("remote-audio");
+
+  // Jawaban kamera berisi track senyap supaya sisi mic menerima event
+  // "stream" dan status koneksi bisa dipastikan (bukan menebak dari ICE).
+  const silentStream = () => {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = ctx.createMediaStreamDestination();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      const osc = ctx.createOscillator();
+      osc.connect(gain).connect(dest);
+      osc.start();
+      silentCtx = ctx;
+      return dest.stream;
+    } catch (_) {
+      return undefined;
+    }
+  };
+
+  const setMicConnection = (state) => {
+    const pill = $("[data-mic-conn]");
+    const cameraCell = $("[data-mic-camera]");
+    const cameraDot = $("[data-mic-camera-dot]");
+    const labels = {
+      idle: "Menunggu kamera",
+      searching: "Mencari kamera…",
+      connected: "Terhubung ke kamera",
+      offline: "Kamera belum online",
+      error: "Koneksi gagal, mencoba lagi",
+    };
+    if (pill) {
+      pill.textContent = "";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      pill.append(dot, document.createTextNode(labels[state] || labels.idle));
+      pill.classList.toggle("is-ok", state === "connected");
+      pill.classList.toggle("is-live", state === "searching");
+    }
+    if (cameraCell) {
+      cameraCell.textContent = state === "connected" ? "Terhubung" : (state === "searching" ? "Mencari…" : "Belum terhubung");
+    }
+    cameraDot?.classList.toggle("is-on", state === "connected");
+    cameraDot?.classList.toggle("is-off", state !== "connected");
+  };
+
+  const setCameraMicConnected = (connected) => {
+    const chip = $("[data-cam-mic]");
+    if (!chip) return;
+    chip.textContent = connected ? "MIC CONNECTED" : "MIC OFF";
+    chip.classList.toggle("is-muted", !connected);
+  };
+
+  const createPeer = (id) => new Promise((resolve, reject) => {
+    const instance = new Peer(id, PEER_OPTIONS);
+    const cleanup = () => {
+      instance.off("open", onOpen);
+      instance.off("error", onError);
+    };
+    const onOpen = () => { cleanup(); resolve(instance); };
+    const onError = (error) => {
+      cleanup();
+      try { instance.destroy(); } catch (_) {}
+      reject(error);
+    };
+    instance.on("open", onOpen);
+    instance.on("error", onError);
+  });
+
+  /* Sisi mic: memanggil kamera dan mengirim track audio. */
+  const stopMicPeer = () => {
+    clearTimeout(micRetryTimer);
+    clearTimeout(micStateTimer);
+    micRetryTimer = 0;
+    micStateTimer = 0;
+    micPeerStarting = false;
+    try { micCall?.close(); } catch (_) {}
+    micCall = null;
+    try { micPeer?.destroy(); } catch (_) {}
+    micPeer = null;
+    setMicConnection("idle");
+  };
+
+  const scheduleMicRetry = (delay = 3000) => {
+    if (activeView !== "mic") return;
+    clearTimeout(micRetryTimer);
+    micRetryTimer = setTimeout(() => { void connectMicPeer(); }, delay);
+  };
+
+  const watchMicCall = () => {
+    if (!micCall) return;
+    const pc = micCall.peerConnection;
+    const state = pc?.connectionState || pc?.iceConnectionState || "";
+    if (state === "connected" || state === "completed") {
+      setMicConnection("connected");
+      return;
+    }
+    if (state === "failed" || state === "closed") {
+      try { micCall.close(); } catch (_) {}
+      micCall = null;
+      setMicConnection("offline");
+      scheduleMicRetry();
+      return;
+    }
+    micStateTimer = setTimeout(watchMicCall, 700);
+  };
+
+  const placeMicCall = () => {
+    if (!micPeer?.open || !mic.stream || activeView !== "mic" || micCall) return;
+    setMicConnection("searching");
+    let call = null;
+    try { call = micPeer.call(CAMERA_PEER_ID, mic.stream); } catch (_) {}
+    if (!call) {
+      setMicConnection("offline");
+      scheduleMicRetry();
+      return;
+    }
+    micCall = call;
+    call.on("stream", () => setMicConnection("connected"));
+    call.on("close", () => {
+      micCall = null;
+      if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
+    });
+    call.on("error", () => {
+      micCall = null;
+      if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
+    });
+    watchMicCall();
+  };
+
+  const connectMicPeer = async () => {
+    if (!mic.stream || activeView !== "mic" || micPeerStarting || micCall) return;
+    if (micPeer?.open) { placeMicCall(); return; }
+    micPeerStarting = true;
+    try {
+      micPeer = await createPeer(MIC_PEER_ID);
+      micPeerStarting = false;
+      micPeer.on("error", (error) => {
+        if (error?.type === "peer-unavailable") {
+          setMicConnection("offline");
+          scheduleMicRetry();
+        } else if (error?.type === "unavailable-id") {
+          try { micPeer?.destroy(); } catch (_) {}
+          micPeer = null;
+          setMicConnection("error");
+          scheduleMicRetry(4000);
+        }
+      });
+      micPeer.on("disconnected", () => {
+        try { micPeer?.reconnect(); } catch (_) {}
+      });
+      placeMicCall();
+    } catch (error) {
+      micPeerStarting = false;
+      micPeer = null;
+      setMicConnection(error?.type === "unavailable-id" ? "error" : "offline");
+      scheduleMicRetry(error?.type === "unavailable-id" ? 4000 : 3000);
+    }
+  };
+
+  /* Sisi kamera: menerima panggilan dari mic dan memutar audionya. */
+  const stopCameraPeer = () => {
+    clearTimeout(cameraRetryTimer);
+    cameraRetryTimer = 0;
+    cameraPeerStarting = false;
+    try { cameraCall?.close(); } catch (_) {}
+    cameraCall = null;
+    try { cameraPeer?.destroy(); } catch (_) {}
+    cameraPeer = null;
+    remoteAudioStream = null;
+    if (remoteAudio) remoteAudio.srcObject = null;
+    try { silentCtx?.close?.(); } catch (_) {}
+    silentCtx = null;
+    setCameraMicConnected(false);
+  };
+
+  const scheduleCameraRetry = (delay = 3000) => {
+    if (activeView !== "camera") return;
+    clearTimeout(cameraRetryTimer);
+    cameraRetryTimer = setTimeout(() => { void connectCameraPeer(); }, delay);
+  };
+
+  const connectCameraPeer = async () => {
+    if (activeView !== "camera" || cameraPeerStarting || cameraPeer?.open) return;
+    cameraPeerStarting = true;
+    try {
+      cameraPeer = await createPeer(CAMERA_PEER_ID);
+      cameraPeerStarting = false;
+      cameraPeer.on("call", (call) => {
+        try { call.answer(silentStream()); } catch (_) { return; }
+        cameraCall = call;
+        call.on("stream", (stream) => {
+          remoteAudioStream = stream;
+          if (remoteAudio) {
+            remoteAudio.srcObject = stream;
+            remoteAudio.play().catch(() => {});
+          }
+          setCameraMicConnected(true);
+        });
+        call.on("close", () => {
+          cameraCall = null;
+          remoteAudioStream = null;
+          if (remoteAudio) remoteAudio.srcObject = null;
+          setCameraMicConnected(false);
+        });
+        call.on("error", () => {
+          cameraCall = null;
+          setCameraMicConnected(false);
+        });
+      });
+      cameraPeer.on("error", (error) => {
+        if (error?.type === "unavailable-id") {
+          try { cameraPeer?.destroy(); } catch (_) {}
+          cameraPeer = null;
+          scheduleCameraRetry(4000);
+        }
+      });
+      cameraPeer.on("disconnected", () => {
+        try { cameraPeer?.reconnect(); } catch (_) {}
+      });
+    } catch (error) {
+      cameraPeerStarting = false;
+      cameraPeer = null;
+      scheduleCameraRetry(error?.type === "unavailable-id" ? 4000 : 3000);
+    }
+  };
+
+  window.addEventListener("pagehide", () => {
+    stopMicPeer();
+    stopCameraPeer();
+  });
 
   /* ------------------------------------------------------------------ */
   /* Halaman Mic                                                       */
@@ -151,6 +420,7 @@
       };
       tick();
       updateMicUi("live");
+      void connectMicPeer();
     } catch (error) {
       if (request !== mic.request) return;
       updateMicUi("denied", mediaErrorMessage(error));
@@ -165,6 +435,7 @@
   });
 
   $("[data-mic-reconnect]").addEventListener("click", () => {
+    stopMicPeer();
     stopMic();
     void startMic();
   });
