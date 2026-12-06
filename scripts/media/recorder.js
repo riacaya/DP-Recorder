@@ -175,7 +175,7 @@
   /* ------------------------------------------------------------------ */
   const CONN_MODE_KEY = "dpr-conn-mode";
   const lanBridge = () => window.DPLan || null;
-  const lan = { pc: null, open: false, role: "", connected: false, fallbackTimer: 0, pendingIce: [] };
+  const lan = { pc: null, open: false, role: "", connected: false, fallbackTimer: 0, pendingIce: [], address: "", port: 8765 };
   let connMode = "internet";
   try {
     const saved = localStorage.getItem(CONN_MODE_KEY);
@@ -269,7 +269,12 @@
     try {
       Promise.resolve(bridge.startServer()).then((raw) => {
         const info = typeof raw === "string" ? JSON.parse(raw) : raw;
-        if (info?.ip) setCameraLog(`LAN siap: ${info.ip}:${info.port}`);
+        if (info?.ip) {
+          lan.address = info.ip;
+          lan.port = Number(info.port) || 8765;
+          setCameraLog(`LAN siap: ${lan.address}:${lan.port}`);
+          renderRoomUi();
+        }
       }).catch(() => {});
     } catch (_) {}
   };
@@ -277,6 +282,8 @@
   const stopLan = () => {
     try { settle(lanBridge()?.stop?.()); } catch (_) {}
     lan.open = false;
+    lan.address = "";
+    lan.port = 8765;
     resetLan();
   };
 
@@ -470,7 +477,25 @@
   const cameraPeerIdFor = (code) => `dpr-cam-${code}`;
   // Bagian acak per upaya koneksi mencegah dua HP mic berebut ID yang sama.
   const micPeerIdFor = (code) => `dpr-mic-${code}-${randomCode(4)}`;
-  const roomMicUrl = () => `${location.origin}${location.pathname}?${ROOM_PARAM}=${room.code}`;
+
+  // Target LAN dari QR: "IP:PORT" (atau param ?lan=).
+  const parseLanTarget = (value) => {
+    let text = String(value || "").trim();
+    if (!text) return null;
+    try {
+      const url = new URL(text);
+      const fromUrl = url.searchParams.get("lan");
+      if (fromUrl) text = fromUrl;
+    } catch (_) {}
+    const match = text.match(/^([A-Za-z0-9.-]+):(\d{2,5})$/);
+    if (!match) return null;
+    return { host: match[1], port: Number(match[2]) };
+  };
+
+  const roomMicUrl = () => {
+    const base = `${location.origin}${location.pathname}?${ROOM_PARAM}=${room.code}`;
+    return lan.address ? `${base}&lan=${encodeURIComponent(`${lan.address}:${lan.port}`)}` : base;
+  };
 
   room.code = loadRoomCode();
   // STUN + TURN agar koneksi tetap jalan ketika HP dan PC berada di
@@ -2084,7 +2109,17 @@
           }
         } catch (_) {}
         const code = normalizeRoomCode(raw);
-        if (code) { stopScan(); applyRoomCode(code); return; }
+        if (code) {
+          stopScan();
+          const target = parseLanTarget(raw);
+          if (target) saveConnMode("lan");
+          applyRoomCode(code);
+          if (target && lanBridge()) {
+            try { settle(lanBridge().connect(target.host, target.port)); } catch (_) {}
+            setMicLog(`Menyambung ke ${target.host}:${target.port}…`);
+          }
+          return;
+        }
         scan.timer = setTimeout(tick, 250);
       };
       tick();
@@ -2135,13 +2170,21 @@
   window.screen?.orientation?.addEventListener?.("change", updateGuide);
   void refreshPermissions();
 
-  // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
-  const initialCode = normalizeRoomCode(new URLSearchParams(location.search).get(ROOM_PARAM));
+  // QR berisi URL halaman mic; kalau dibuka dengan ?cam=... (dan ?lan=IP:PORT),
+  // langsung masuk mode mic dan menyambung ke server LAN kamera.
+  const initialParams = new URLSearchParams(location.search);
+  const initialCode = normalizeRoomCode(initialParams.get(ROOM_PARAM));
+  const initialLan = parseLanTarget(initialParams.get("lan"));
+  if (initialLan) saveConnMode("lan");
   if (initialCode) {
     room.code = initialCode;
     saveRoomCode(initialCode);
     if (roomInput) roomInput.value = initialCode;
     showView("mic");
+  }
+  if (initialLan && lanBridge()) {
+    try { settle(lanBridge().connect(initialLan.host, initialLan.port)); } catch (_) {}
+    setMicLog(`Menyambung ke ${initialLan.host}:${initialLan.port}…`);
   }
 
   // Format default mengikuti dukungan browser: MP4 bila tersedia, jika tidak WebM.
