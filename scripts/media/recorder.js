@@ -24,7 +24,7 @@
     activeView = name;
     views.forEach((view) => view.classList.toggle("is-active", view.dataset.view === name));
     shell.dataset.view = name;
-    if (name !== "mic") { stopMicPeer(); stopMic(); }
+    if (name !== "mic") { stopScan(); stopMicPeer(); stopMic(); }
     if (name !== "camera") {
       stopRecording();
       stopCameraPeer();
@@ -58,6 +58,45 @@
     if (!navigator.mediaDevices?.getUserMedia) return "Browser tidak mendukung akses kamera/mikrofon.";
     return name ? `Gagal membuka media (${name}).` : "Gagal membuka media.";
   };
+
+  /* Diagnostik izin & perangkat. */
+  const permissionLabel = (state) =>
+    ({ granted: "Diizinkan", prompt: "Belum diminta", denied: "Ditolak" }[state] || "Tidak didukung");
+
+  const queryPermission = async (name) => {
+    try {
+      if (!navigator.permissions?.query) return "";
+      const status = await navigator.permissions.query({ name });
+      return status.state;
+    } catch (_) {
+      return "";
+    }
+  };
+
+  const refreshPermissions = async () => {
+    const line = $("[data-perm-line]");
+    if (!line) return;
+    const [micState, camState] = await Promise.all([
+      queryPermission("microphone"),
+      queryPermission("camera"),
+    ]);
+    const parts = [];
+    if (!window.isSecureContext) parts.push("bukan HTTPS");
+    if (micState) parts.push(`mic: ${permissionLabel(micState)}`);
+    if (camState) parts.push(`kamera: ${permissionLabel(camState)}`);
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices?.() || [];
+      const inputs = devices.filter((device) => device.kind === "audioinput");
+      parts.push(`input mic: ${inputs.length}${inputs[0]?.label ? ` (${inputs[0].label})` : ""}`);
+    } catch (_) {}
+    if (!parts.length) parts.push(navigator.mediaDevices?.getUserMedia ? "media tersedia" : "media tidak didukung");
+    line.textContent = parts.join(" · ");
+    line.hidden = false;
+  };
+
+  window.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshPermissions();
+  });
 
   /* ------------------------------------------------------------------ */
   /* Koneksi PeerJS: audio HP mic -> HP kamera                           */
@@ -441,6 +480,7 @@
   };
 
   window.addEventListener("pagehide", () => {
+    stopScan();
     stopMicPeer();
     stopCameraPeer();
   });
@@ -521,6 +561,7 @@
         if (mic.stream !== stream) return;
         setMicLog("Mikrofon terputus. Tekan Hubungkan ulang.");
         updateMicUi("idle");
+        void refreshPermissions();
       }));
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       try { await ctx.resume?.(); } catch (_) {}
@@ -548,11 +589,13 @@
       };
       tick();
       updateMicUi("live");
+      void refreshPermissions();
       void connectMicPeer();
     } catch (error) {
       if (request !== mic.request) return;
       updateMicUi("denied", mediaErrorMessage(error));
       setMicLog(`${error?.name || "Error"}: ${error?.message || mediaErrorMessage(error)}`);
+      void refreshPermissions();
     }
   };
 
@@ -1130,6 +1173,89 @@
     applyRoomCode(roomInput.value);
   });
 
+  /* Scan QR kamera: BarcodeDetector bila ada, jika tidak jsQR. */
+  const scan = { stream: null, timer: 0, detector: null, active: false };
+  const scanOverlay = $("[data-scan-overlay]");
+  const scanVideo = $("[data-scan-video]");
+  const scanText = $("[data-scan-text]");
+  const scanButton = $("[data-room-scan]");
+  const scanCanvas = document.createElement("canvas");
+  const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+  const stopScan = () => {
+    clearTimeout(scan.timer);
+    scan.timer = 0;
+    scan.active = false;
+    scan.detector = null;
+    scan.stream?.getTracks().forEach((track) => track.stop());
+    scan.stream = null;
+    if (scanVideo) { scanVideo.pause?.(); scanVideo.srcObject = null; }
+    scanOverlay?.classList.add("hidden");
+  };
+
+  const detectWithJsQr = () => {
+    if (!window.jsQR || !scanVideo || scanVideo.readyState < 2) return "";
+    const width = scanVideo.videoWidth;
+    const height = scanVideo.videoHeight;
+    if (!width || !height) return "";
+    // Batasi ukuran agar jsQR tetap ringan di video resolusi tinggi.
+    const scale = Math.min(1, 640 / width);
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    scanCanvas.width = w;
+    scanCanvas.height = h;
+    scanCtx.drawImage(scanVideo, 0, 0, w, h);
+    const image = scanCtx.getImageData(0, 0, w, h);
+    return window.jsQR(image.data, w, h, { inversionAttempts: "dontInvert" })?.data || "";
+  };
+
+  const startScan = async () => {
+    if (!("BarcodeDetector" in window) && !window.jsQR) {
+      setRoomError("Scan QR tidak didukung browser ini. Ketik kode manual.");
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setRoomError("Kamera tidak tersedia untuk scan QR.");
+      return;
+    }
+    try {
+      const detector = "BarcodeDetector" in window ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      scan.detector = detector;
+      scan.active = true;
+      scan.stream = stream;
+      scanOverlay.classList.remove("hidden");
+      scanVideo.srcObject = stream;
+      await scanVideo.play().catch(() => {});
+      if (scanText) scanText.textContent = "Arahkan ke QR code di HP kamera…";
+      const tick = async () => {
+        if (!scan.active) return;
+        let raw = "";
+        try {
+          if (scan.detector) {
+            const codes = await scan.detector.detect(scanVideo);
+            raw = codes?.[0]?.rawValue || "";
+          } else {
+            raw = detectWithJsQr();
+          }
+        } catch (_) {}
+        const code = normalizeRoomCode(raw);
+        if (code) { stopScan(); applyRoomCode(code); return; }
+        scan.timer = setTimeout(tick, 250);
+      };
+      tick();
+    } catch (error) {
+      stopScan();
+      setRoomError(mediaErrorMessage(error));
+    }
+  };
+
+  if (scanButton) {
+    if ("BarcodeDetector" in window || window.jsQR) scanButton.addEventListener("click", () => void startScan());
+    else scanButton.hidden = true;
+  }
+  $("[data-scan-close]")?.addEventListener("click", stopScan);
+
   $$("[data-group]").forEach((group) => {
     group.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-value]");
@@ -1158,6 +1284,7 @@
     button.classList.toggle("is-active", button.dataset.value === camera.settings.ratio);
   });
   window.addEventListener("resize", updateGuide);
+  void refreshPermissions();
 
   // QR berisi URL halaman mic; kalau dibuka dengan ?cam=..., langsung masuk mode mic.
   const initialCode = normalizeRoomCode(new URLSearchParams(location.search).get(ROOM_PARAM));
