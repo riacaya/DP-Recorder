@@ -53,4 +53,18 @@ android {
 dependencies {
     // WebSocket kecil untuk signaling LAN di perangkat.
     implementation("org.java-websocket:Java-WebSocket:1.5.7")
+    // WebViewAssetLoader: halaman dibundel di assets, dimuat dari origin aman.
+    implementation("androidx.webkit:webkit:1.11.0")
 }
+
+// Salin halaman web ke assets APK agar bisa dipakai offline (mode LAN).
+val webRoot = rootProject.projectDir.parentFile
+val syncWebAssets = tasks.register<Sync>("syncWebAssets") {
+    from(webRoot) {
+        include("index.html", "panduan.html", "manifest.webmanifest")
+        include("scripts/**")
+        include("assets/**")
+    }
+    into(layout.projectDirectory.dir("src/main/assets/web"))
+}
+tasks.named("preBuild") { dependsOn(syncWebAssets) }

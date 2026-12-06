@@ -5,6 +5,7 @@ android-app/build/
 android-app/app/build/
 android-app/local.properties
 android-app/captures/
+android-app/app/src/main/assets/web/
 
 # Secrets & signing (lokal saja)
 secrets/

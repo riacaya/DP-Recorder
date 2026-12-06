@@ -18,10 +18,12 @@ import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.FileOutputStream
 
@@ -36,6 +38,7 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "DPRecorderMain"
         private const val APP_URL = "https://riacaya.github.io/DP-Recorder/"
+        private const val LOCAL_URL = "https://appassets.androidplatform.net/assets/web/index.html"
         private const val REQ_PERMS = 11
         private val REQUIRED = arrayOf(
             Manifest.permission.RECORD_AUDIO,
@@ -281,20 +284,31 @@ class MainActivity : Activity() {
         webView.addJavascriptInterface(FileSaver(), "AndroidFileSaver")
         setupWebView()
         requestMissingPermissions()
-        webView.loadUrl(appUrl(intent))
+        webView.loadUrl(localUrl(intent))
     }
 
-    /** URL dari App Links bila valid, selain itu halaman utama. */
-    private fun appUrl(intent: Intent?): String {
-        val data = intent?.data?.toString().orEmpty()
-        return if (data.startsWith(APP_URL)) data else APP_URL
+    /**
+     * Halaman selalu dimuat dari aset lokal (bisa offline). Parameter ?cam=
+     * dan ?lan= dari App Links diteruskan ke halaman.
+     */
+    private fun localUrl(intent: Intent?): String {
+        val data = intent?.data
+        if (data == null || !data.toString().startsWith(APP_URL)) return LOCAL_URL
+        val params = mutableListOf<String>()
+        data.getQueryParameter("cam")?.takeIf { it.isNotBlank() }?.let {
+            params.add("cam=" + Uri.encode(it))
+        }
+        data.getQueryParameter("lan")?.takeIf { it.isNotBlank() }?.let {
+            params.add("lan=" + Uri.encode(it))
+        }
+        return if (params.isEmpty()) LOCAL_URL else LOCAL_URL + "?" + params.joinToString("&")
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent == null) return
         setIntent(intent)
-        val url = appUrl(intent)
+        val url = localUrl(intent)
         if (url != webView.url) webView.loadUrl(url)
     }
 
@@ -311,10 +325,20 @@ class MainActivity : Activity() {
             setSupportMultipleWindows(false)
             userAgentString = "$userAgentString DPRecorderApp/1.0"
         }
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                if (request == null) return null
+                return assetLoader.shouldInterceptRequest(request.url)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
-                if (url.startsWith(APP_URL)) return false
+                if (url.startsWith(APP_URL) ||
+                    url.startsWith("https://appassets.androidplatform.net/assets/web/")
+                ) return false
                 return try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     true

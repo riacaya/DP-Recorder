@@ -191,7 +191,7 @@
   const CONN_MODE_KEY = "dpr-conn-mode";
   const lanBridge = () => window.DPLan || null;
   const lan = { pc: null, open: false, role: "", connected: false, fallbackTimer: 0, pendingIce: [], address: "", port: 8765 };
-  let connMode = "internet";
+  let connMode = "auto";
   try {
     const saved = localStorage.getItem(CONN_MODE_KEY);
     if (saved === "auto" || saved === "internet" || saved === "lan") connMode = saved;
@@ -533,8 +533,16 @@
     return { host: match[1], port: Number(match[2]) };
   };
 
+  // QR harus memakai alamat publik, juga saat halaman dibundel di APK.
+  const publicBase = () => {
+    if (location.hostname === "appassets.androidplatform.net") {
+      return "https://riacaya.github.io/DP-Recorder/";
+    }
+    return `${location.origin}${location.pathname}`;
+  };
+
   const roomMicUrl = () => {
-    const base = `${location.origin}${location.pathname}?${ROOM_PARAM}=${room.code}`;
+    const base = `${publicBase()}?${ROOM_PARAM}=${room.code}`;
     return lan.address ? `${base}&lan=${encodeURIComponent(`${lan.address}:${lan.port}`)}` : base;
   };
 
