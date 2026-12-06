@@ -188,10 +188,16 @@
     });
   };
 
+  // Hasil bridge bisa boolean (Android) atau Promise (WebView2 Windows).
+  const settle = (result) => {
+    if (result && typeof result.catch === "function") result.catch(() => {});
+    return result;
+  };
+
   const lanSend = (message) => {
     const bridge = lanBridge();
     if (!bridge) return false;
-    try { return bridge.send(JSON.stringify(message)) === true; } catch (_) { return false; }
+    try { return settle(bridge.send(JSON.stringify(message))) === true; } catch (_) { return false; }
   };
 
   const resetLan = () => {
@@ -252,21 +258,22 @@
     const bridge = lanBridge();
     if (!bridge) { setMicLog("Mode LAN hanya tersedia di APK."); return; }
     setMicLog("Mencari kamera di Wi-Fi lokal…");
-    try { bridge.discover(); } catch (_) {}
+    try { settle(bridge.discover()); } catch (_) {}
   };
 
   const startCameraLan = () => {
     const bridge = lanBridge();
     if (!bridge) { setCameraLog("Mode LAN hanya tersedia di APK."); return; }
     try {
-      const raw = bridge.startServer();
-      const info = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (info?.ip) setCameraLog(`LAN siap: ${info.ip}:${info.port}`);
+      Promise.resolve(bridge.startServer()).then((raw) => {
+        const info = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (info?.ip) setCameraLog(`LAN siap: ${info.ip}:${info.port}`);
+      }).catch(() => {});
     } catch (_) {}
   };
 
   const stopLan = () => {
-    try { lanBridge()?.stop?.(); } catch (_) {}
+    try { settle(lanBridge()?.stop?.()); } catch (_) {}
     lan.open = false;
     resetLan();
   };
@@ -364,6 +371,15 @@
   }
   $$("[data-conn-mode] button").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.value === connMode);
+  });
+  if (!lanBridge()) $$("[data-lan-row]").forEach((row) => { row.hidden = true; });
+  $("[data-lan-connect]")?.addEventListener("click", () => {
+    const bridge = lanBridge();
+    const host = $("[data-lan-host]")?.value.trim() || "";
+    if (!bridge) { setMicLog("Mode LAN hanya tersedia di APK."); return; }
+    if (!host) { setMicLog("Masukkan IP kamera LAN."); return; }
+    try { settle(bridge.connect(host, 8765)); } catch (_) {}
+    setMicLog(`Menyambung ke ${host}:8765…`);
   });
 
   /* ------------------------------------------------------------------ */

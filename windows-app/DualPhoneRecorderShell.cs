@@ -1,0 +1,527 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace DualPhoneRecorderShell
+{
+    internal static class Program
+    {
+        internal static string AppUrl = "https://riacaya.github.io/DP-Recorder/";
+        internal const string AppName = "Dual Phone Recorder";
+        internal const int LanPort = 8765;
+        private static string _logFile;
+
+        [STAThread]
+        static void Main(string[] args)
+        {
+            if (args != null && args.Length > 0 && args[0].StartsWith("http"))
+                AppUrl = args[0];
+            string dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "DualPhoneRecorder");
+            try { Directory.CreateDirectory(dataDir); } catch { }
+            _logFile = Path.Combine(dataDir, "shell.log");
+            Log("start");
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            try
+            {
+                Application.Run(new MainForm());
+            }
+            catch (Exception ex)
+            {
+                Log("fatal: " + ex);
+                MessageBox.Show(ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        internal static void Log(string text)
+        {
+            try
+            {
+                if (_logFile == null) return;
+                File.AppendAllText(_logFile, DateTime.Now.ToString("HH:mm:ss") + "  " + text + "\r\n");
+            }
+            catch { }
+        }
+    }
+
+    /// <summary>Objek bridge yang dipakai halaman web lewat window.DPLan.</summary>
+    [ComVisible(true)]
+    [ClassInterface(ClassInterfaceType.AutoDual)]
+    public class LanHost
+    {
+        private readonly MainForm _form;
+
+        public LanHost(MainForm form) { _form = form; }
+
+        public string available() { return "true"; }
+        public string startServer() { return _form.StartServer(); }
+        public string send(string message) { return _form.SendToPeer(message) ? "true" : "false"; }
+        public string discover() { return "true"; }
+        public string connect(string host, int port) { return _form.ConnectPeer(host, port) ? "true" : "false"; }
+        public string stop() { _form.StopLan(); return "true"; }
+    }
+
+    public class MainForm : Form
+    {
+        private readonly WebView2 _web;
+        private LanServer _lan;
+        private ClientWebSocket _client;
+
+        public MainForm()
+        {
+            Text = Program.AppName;
+            Width = 480;
+            Height = 880;
+            MinimumSize = new Size(360, 560);
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Color.FromArgb(22, 13, 18);
+            _web = new WebView2();
+            _web.Dock = DockStyle.Fill;
+            Controls.Add(_web);
+            Load += OnLoad;
+            FormClosing += delegate { StopLan(); };
+        }
+
+        private async void OnLoad(object sender, EventArgs e)
+        {
+            try
+            {
+                string dataDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "DualPhoneRecorder", "WebView2");
+                var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+                await _web.EnsureCoreWebView2Async(env);
+                var core = _web.CoreWebView2;
+
+                core.AddHostObjectToScript("DPLan", new LanHost(this));
+                core.AddScriptToExecuteOnDocumentCreatedAsync(ShimJs);
+                core.PermissionRequested += OnPermissionRequested;
+                core.NavigationStarting += OnNavigationStarting;
+                core.NewWindowRequested += OnNewWindowRequested;
+                core.NavigationCompleted += delegate (object s, CoreWebView2NavigationCompletedEventArgs ev)
+                {
+                    Program.Log("navigasi selesai: " + ev.IsSuccess + " (" + Program.AppUrl + ")");
+                };
+                core.Navigate(Program.AppUrl);
+            }
+            catch (Exception ex)
+            {
+                Program.Log("init gagal: " + ex);
+                MessageBox.Show("WebView2 gagal dimulai:\n" + ex.Message, Program.AppName);
+            }
+        }
+
+        private void OnPermissionRequested(object sender, CoreWebView2PermissionRequestedEventArgs e)
+        {
+            if (e.PermissionKind == CoreWebView2PermissionKind.Camera ||
+                e.PermissionKind == CoreWebView2PermissionKind.Microphone ||
+                e.PermissionKind == CoreWebView2PermissionKind.Geolocation)
+            {
+                e.State = CoreWebView2PermissionState.Allow;
+            }
+        }
+
+        private void OnNavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
+        {
+            if (e.Uri.StartsWith(Program.AppUrl, StringComparison.OrdinalIgnoreCase)) return;
+            e.Cancel = true;
+            try { System.Diagnostics.Process.Start(e.Uri); } catch { }
+        }
+
+        private void OnNewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
+        {
+            e.Handled = true;
+            try { System.Diagnostics.Process.Start(e.Uri); } catch { }
+        }
+
+        /* ---------------- LAN ---------------- */
+
+        public string StartServer()
+        {
+            try
+            {
+                if (_lan == null)
+                {
+                    _lan = new LanServer(
+                        delegate (string message) { Post("dplan:message", JsonQuote(message)); },
+                        delegate (bool open)
+                        {
+                            Post(open ? "dplan:open" : "dplan:close", "{\"role\":\"server\"}");
+                        });
+                }
+                _lan.Start(Program.LanPort);
+                string ip = LocalIp();
+                Program.Log("LAN server: " + ip + ":" + Program.LanPort);
+                return "{\"ok\":true,\"ip\":" + JsonQuote(ip) + ",\"port\":" + Program.LanPort + "}";
+            }
+            catch (Exception ex)
+            {
+                Program.Log("startServer gagal: " + ex.Message);
+                return "{\"ok\":false}";
+            }
+        }
+
+        public bool SendToPeer(string message)
+        {
+            if (_lan != null && _lan.Send(message)) return true;
+            try
+            {
+                if (_client != null && _client.State == WebSocketState.Open)
+                {
+                    byte[] bytes = Encoding.UTF8.GetBytes(message);
+                    _client.SendAsync(
+                        new ArraySegment<byte>(bytes),
+                        WebSocketMessageType.Text,
+                        true,
+                        CancellationToken.None).Wait(2000);
+                    return true;
+                }
+            }
+            catch (Exception ex) { Program.Log("send gagal: " + ex.Message); }
+            return false;
+        }
+
+        public bool ConnectPeer(string host, int port)
+        {
+            try
+            {
+                if (_client != null) { try { _client.Dispose(); } catch { } _client = null; }
+                var ws = new ClientWebSocket();
+                _client = ws;
+                var uri = new Uri("ws://" + host + ":" + port);
+                Task.Run(async delegate
+                {
+                    try
+                    {
+                        await ws.ConnectAsync(uri, CancellationToken.None);
+                        Post("dplan:open", "{\"role\":\"client\"}");
+                        var buffer = new byte[16384];
+                        while (ws.State == WebSocketState.Open)
+                        {
+                            var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                            if (result.MessageType == WebSocketMessageType.Close) break;
+                            string text = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                            Post("dplan:message", JsonQuote(text));
+                        }
+                    }
+                    catch (Exception ex) { Program.Log("client LAN: " + ex.Message); }
+                    finally { Post("dplan:close", "{\"role\":\"client\"}"); }
+                });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Program.Log("connect gagal: " + ex.Message);
+                return false;
+            }
+        }
+
+        public void StopLan()
+        {
+            try { if (_lan != null) _lan.Stop(); } catch { }
+            _lan = null;
+            try { if (_client != null) _client.Dispose(); } catch { }
+            _client = null;
+        }
+
+        private void Post(string eventName, string detailJson)
+        {
+            try
+            {
+                if (InvokeRequired)
+                {
+                    BeginInvoke(new Action(delegate { Post(eventName, detailJson); }));
+                    return;
+                }
+                var core = _web.CoreWebView2;
+                if (core == null) return;
+                string payload = "{\"event\":" + JsonQuote(eventName) + ",\"detail\":" + detailJson + "}";
+                core.PostWebMessageAsJson(payload);
+            }
+            catch (Exception ex) { Program.Log("post gagal: " + ex.Message); }
+        }
+
+        private static string LocalIp()
+        {
+            try
+            {
+                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
+                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                    foreach (var addr in ni.GetIPProperties().UnicastAddresses)
+                    {
+                        if (addr.Address.AddressFamily == AddressFamily.InterNetwork &&
+                            !IPAddress.IsLoopback(addr.Address))
+                            return addr.Address.ToString();
+                    }
+                }
+            }
+            catch { }
+            return "127.0.0.1";
+        }
+
+        internal static string JsonQuote(string value)
+        {
+            if (value == null) return "null";
+            var sb = new StringBuilder("\"");
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4"));
+                        else sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append("\"");
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Shim yang disuntik sebelum skrip halaman. Membungkus host object
+        /// menjadi API window.DPLan yang sama seperti di Android.
+        /// </summary>
+        private const string ShimJs = @"
+(function(){
+  if(!window.chrome||!window.chrome.webview||!window.chrome.webview.hostObjects)return;
+  var host=window.chrome.webview.hostObjects.DPLan;
+  if(!host)return;
+  function fire(p){ if(p&&p.then)p.then(null,function(){}); return p; }
+  window.DPLan={
+    available:function(){return true;},
+    startServer:function(){return host.startServer();},
+    send:function(m){try{fire(host.send(m));}catch(e){}return true;},
+    discover:function(){try{fire(host.discover());}catch(e){}return true;},
+    connect:function(h,p){try{fire(host.connect(h,p));}catch(e){}return true;},
+    stop:function(){try{fire(host.stop());}catch(e){}}
+  };
+  window.chrome.webview.addEventListener('message',function(event){
+    try{
+      var data=typeof event.data==='string'?JSON.parse(event.data):event.data;
+      if(!data||!data.event)return;
+      window.dispatchEvent(new CustomEvent(data.event,{detail:data.detail}));
+    }catch(e){}
+  });
+})();
+";
+    }
+
+    /// <summary>
+    /// WebSocket server minimal di atas TcpListener (tanpa URL ACL HttpListener).
+    /// Satu klien, pesan teks JSON.
+    /// </summary>
+    internal class LanServer
+    {
+        private readonly Action<string> _onMessage;
+        private readonly Action<bool> _onOpenClose;
+        private TcpListener _listener;
+        private Thread _thread;
+        private volatile bool _running;
+        private TcpClient _client;
+        private NetworkStream _stream;
+
+        public LanServer(Action<string> onMessage, Action<bool> onOpenClose)
+        {
+            _onMessage = onMessage;
+            _onOpenClose = onOpenClose;
+        }
+
+        public void Start(int port)
+        {
+            if (_running) return;
+            _listener = new TcpListener(IPAddress.Any, port);
+            _listener.Start();
+            _running = true;
+            _thread = new Thread(AcceptLoop);
+            _thread.IsBackground = true;
+            _thread.Start();
+        }
+
+        private void AcceptLoop()
+        {
+            while (_running)
+            {
+                try
+                {
+                    TcpClient client = _listener.AcceptTcpClient();
+                    var worker = new Thread(delegate () { HandleClient(client); });
+                    worker.IsBackground = true;
+                    worker.Start();
+                }
+                catch
+                {
+                    if (_running) Thread.Sleep(120);
+                }
+            }
+        }
+
+        private void HandleClient(TcpClient client)
+        {
+            try
+            {
+                NetworkStream stream = client.GetStream();
+                var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true);
+                string line = reader.ReadLine();
+                if (line == null || !line.StartsWith("GET")) { client.Close(); return; }
+                string key = null;
+                while (!string.IsNullOrEmpty(line = reader.ReadLine()))
+                {
+                    if (line.StartsWith("Sec-WebSocket-Key:", StringComparison.OrdinalIgnoreCase))
+                        key = line.Substring(18).Trim();
+                }
+                if (key == null) { client.Close(); return; }
+                string accept;
+                using (var sha = SHA1.Create())
+                {
+                    accept = Convert.ToBase64String(sha.ComputeHash(
+                        Encoding.ASCII.GetBytes(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+                }
+                string response =
+                    "HTTP/1.1 101 Switching Protocols\r\n" +
+                    "Upgrade: websocket\r\n" +
+                    "Connection: Upgrade\r\n" +
+                    "Sec-WebSocket-Accept: " + accept + "\r\n\r\n";
+                byte[] head = Encoding.ASCII.GetBytes(response);
+                stream.Write(head, 0, head.Length);
+                stream.Flush();
+
+                _client = client;
+                _stream = stream;
+                _onOpenClose(true);
+                ReadFrames(stream);
+            }
+            catch (Exception ex)
+            {
+                Program.Log("lan client: " + ex.Message);
+            }
+            finally
+            {
+                try { client.Close(); } catch { }
+                if (_client == client)
+                {
+                    _client = null;
+                    _stream = null;
+                    _onOpenClose(false);
+                }
+            }
+        }
+
+        private void ReadFrames(NetworkStream stream)
+        {
+            byte[] header = new byte[2];
+            while (_running)
+            {
+                ReadExact(stream, header, 2);
+                int opcode = header[0] & 0x0F;
+                bool masked = (header[1] & 0x80) != 0;
+                long length = header[1] & 0x7F;
+                if (length == 126)
+                {
+                    byte[] b = new byte[2];
+                    ReadExact(stream, b, 2);
+                    length = (b[0] << 8) | b[1];
+                }
+                else if (length == 127)
+                {
+                    byte[] b = new byte[8];
+                    ReadExact(stream, b, 8);
+                    length = 0;
+                    for (int i = 0; i < 8; i++) length = (length << 8) | b[i];
+                }
+                byte[] mask = new byte[4];
+                if (masked) ReadExact(stream, mask, 4);
+                byte[] payload = new byte[length];
+                ReadExact(stream, payload, (int)length);
+                if (masked)
+                {
+                    for (int i = 0; i < payload.Length; i++) payload[i] ^= mask[i % 4];
+                }
+                if (opcode == 0x8) return;            // close
+                if (opcode == 0x9) { SendFrame(0xA, payload); continue; } // ping
+                if (opcode == 0x1) _onMessage(Encoding.UTF8.GetString(payload));
+            }
+        }
+
+        private static void ReadExact(Stream stream, byte[] buffer, int count)
+        {
+            int read = 0;
+            while (read < count)
+            {
+                int n = stream.Read(buffer, read, count - read);
+                if (n <= 0) throw new IOException("koneksi tertutup");
+                read += n;
+            }
+        }
+
+        public bool Send(string text)
+        {
+            try
+            {
+                SendFrame(0x1, Encoding.UTF8.GetBytes(text));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private void SendFrame(int opcode, byte[] payload)
+        {
+            NetworkStream stream = _stream;
+            if (stream == null) throw new IOException("belum tersambung");
+            var header = new List<byte>();
+            header.Add((byte)(0x80 | opcode));
+            if (payload.Length < 126)
+            {
+                header.Add((byte)payload.Length);
+            }
+            else if (payload.Length <= 0xFFFF)
+            {
+                header.Add(126);
+                header.Add((byte)(payload.Length >> 8));
+                header.Add((byte)(payload.Length & 0xFF));
+            }
+            else
+            {
+                header.Add(127);
+                for (int i = 7; i >= 0; i--) header.Add((byte)((long)payload.Length >> (8 * i)));
+            }
+            lock (this)
+            {
+                byte[] head = header.ToArray();
+                stream.Write(head, 0, head.Length);
+                stream.Write(payload, 0, payload.Length);
+                stream.Flush();
+            }
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try { _listener.Stop(); } catch { }
+            try { _client.Close(); } catch { }
+            _client = null;
+            _stream = null;
+        }
+    }
+}
