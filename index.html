@@ -168,8 +168,8 @@
     .rec-btn:active{transform:scale(.96)}
     .rec-btn:disabled{opacity:.3}
     .rec-btn.is-photo span{background:#fff;transform:scale(.86)}
-    .rec-slot{display:flex;flex-direction:column;align-items:center;gap:10px}
-    .capture-switch{display:grid;grid-template-columns:1fr 1fr;width:132px;border:1px solid rgba(255,255,255,.28);background:transparent}
+    .rec-slot{position:relative;display:flex;align-items:center}
+    .capture-switch{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);z-index:2;display:grid;grid-template-columns:1fr 1fr;width:132px;border:1px solid rgba(255,255,255,.28);background:transparent}
     .capture-switch button{padding:5px 0;color:rgba(255,255,255,.6);font-size:10px;font-weight:700;letter-spacing:.08em}
     .capture-switch button.is-active{color:#fff;text-decoration:underline;text-underline-offset:4px}
 
@@ -243,7 +243,7 @@
     .room-actions{display:flex;flex-direction:column;gap:7px;margin-top:7px}
     .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
     .room-actions [data-room-scan]{border-color:transparent;background:linear-gradient(180deg,var(--eq-top),var(--eq-bottom));color:#04121f;font-weight:750}
-    .room-actions [data-mic-reconnect]{border-color:var(--green-bottom);background:linear-gradient(180deg,var(--green-top),var(--green-bottom));color:#f2fff8;font-weight:750}
+    .room-actions [data-mic-reconnect],.room-actions [data-lan-connect]{border-color:var(--green-bottom);background:linear-gradient(180deg,var(--green-top),var(--green-bottom));color:#f2fff8;font-weight:750}
     .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
     .audio-unlock{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;margin:2px 0 0;padding:0;border:0;background:transparent;color:#ffd479;font-size:10px;font-weight:600;text-shadow:0 1px 3px #000c;text-align:left}
     .audio-unlock svg{width:11px;height:11px;min-width:11px;fill:currentColor}
@@ -446,7 +446,12 @@
           <span class="seg-label">Host LAN (IP kamera)</span>
           <div class="room-row">
             <input id="lan-host" data-lan-host placeholder="192.168.1.10" inputmode="decimal" autocomplete="off">
-            <button data-lan-connect type="button">Hubungkan</button>
+          </div>
+          <div class="room-actions">
+            <button data-lan-connect type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8Zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3Z"/></svg>
+              Hubungkan
+            </button>
           </div>
         </div>
         <div class="seg-row">
