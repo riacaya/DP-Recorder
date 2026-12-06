@@ -198,6 +198,16 @@
     .room-sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(320px,calc(100vw - 36px));max-height:calc(100% - 32px);overflow:auto;border-radius:24px;box-shadow:0 24px 70px #000d;opacity:0;transform:translate(-50%,-46%) scale(.96);transition:transform .22s ease,opacity .22s ease,visibility 0s .22s}
     .room-sheet.is-open{opacity:1;transform:translate(-50%,-50%) scale(1);transition:transform .22s ease,opacity .22s ease}
     .status-sheet{z-index:10}
+    /* Sudut tegas untuk panel, kartu, dan kontrol persegi. */
+    .recorder-shell,.sheet,.settings-panel,.role-card,.room-card,.room-row input,
+    .room-row button,.room-actions button,.panel-action,.chip,.pill,.icon-btn,
+    .cam-btn-icon,.qr-wrap,.seg button,.sheet-close,.guide-close,.download,
+    .guide-top,.note,.tag,code,.offset-control input,.mic-meta,.cam-timer,
+    .audio-unlock,.qr-code{
+      border-radius:0!important;
+    }
+    .sheet.room-sheet{padding-top:0}
+    .room-sheet .sheet-head{margin-top:0}
 
     /* ---------- Ruangan: kode & QR ---------- */
     .room-actions button{display:flex;align-items:center;justify-content:center;gap:7px}
