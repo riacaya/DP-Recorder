@@ -9,18 +9,33 @@
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Dual Phone Recorder</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("dpr-theme") || "senja"; }
+    catch (_) { document.documentElement.dataset.theme = "senja"; }
+  </script>
   <style>
     :root{
+      --radius:22px;--shell-width:min(430px,100vw);
+      /* Tema default: Senja */
+      --bg:#160d12;--surface:#241522;--surface-2:#33202e;--line:rgba(255,226,205,.12);
+      --ink:#fff1e6;--muted:#c3a394;--accent:#ff8a4c;--accent-deep:#d95f2f;
+      --accent-soft:#ffb27a;--eq-top:#ffd2a1;--eq-bottom:#ff8a4c;
+      --panel-bg:#1a1016;--panel-head:#2a1820;--glow:#3a1a22;
+      --green-top:#4fd18b;--green-bottom:#1f8f57;--ok:#4fd18b;--danger:#ff5468;
+    }
+    [data-theme="dark"]{
       --bg:#050b12;--surface:#0d1926;--surface-2:#13263a;--line:rgba(255,255,255,.09);
       --ink:#eef6ff;--muted:#8ba3b8;--accent:#2f9bff;--accent-deep:#1672df;
-      --ok:#35d07f;--danger:#ff4d5e;--radius:22px;--shell-width:min(430px,100vw);
+      --accent-soft:#54b6ff;--eq-top:#8fd6ff;--eq-bottom:#2f9bff;
+      --panel-bg:#0a1622;--panel-head:#102a40;--glow:#0d2437;
+      --green-top:#35d07f;--green-bottom:#1a9c5b;--ok:#35d07f;--danger:#ff4d5e;
     }
     *{box-sizing:border-box}
-    html,body{margin:0;height:100%;background:#01060b;color:var(--ink);font:16px/1.4 Inter,"Segoe UI",Arial,sans-serif;overflow:hidden}
+    html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,"Segoe UI",Arial,sans-serif;overflow:hidden}
     body{display:flex;justify-content:center;min-height:100dvh}
     button{font:inherit;color:inherit;border:0;background:transparent;cursor:pointer}
     .hidden{display:none!important}
-    .recorder-shell{position:relative;width:var(--shell-width);height:100dvh;overflow:hidden;background:radial-gradient(120% 70% at 50% 0%,#0d2437 0%,var(--bg) 58%)}
+    .recorder-shell{position:relative;width:var(--shell-width);height:100dvh;overflow:hidden;background:radial-gradient(120% 70% at 50% 0%,var(--glow) 0%,var(--bg) 58%)}
     .view{position:absolute;inset:0;display:none;flex-direction:column}
     .view.is-active{display:flex}
 
@@ -34,8 +49,8 @@
     .role-card:hover,.role-card:focus-visible{border-color:rgba(47,155,255,.5);background:linear-gradient(150deg,rgba(47,155,255,.14),rgba(255,255,255,.02));transform:translateY(-1px);outline:none}
     .role-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;color:#fff}
     .role-icon svg{width:28px;height:28px;fill:currentColor}
-    .role-camera .role-icon{background:linear-gradient(135deg,#2f9bff,#1672df);box-shadow:0 10px 24px rgba(47,155,255,.28)}
-    .role-mic .role-icon{background:linear-gradient(135deg,#35d07f,#1a9c5b);box-shadow:0 10px 24px rgba(53,208,127,.22)}
+    .role-camera .role-icon{background:linear-gradient(135deg,var(--accent),var(--accent-deep));box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 28%,transparent)}
+    .role-mic .role-icon{background:linear-gradient(135deg,var(--green-top),var(--green-bottom));box-shadow:0 10px 24px color-mix(in srgb,var(--green-top) 22%,transparent)}
     .role-text strong{display:block;font-size:14px;letter-spacing:.08em}
     .role-text small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
     .role-foot{margin:0;color:var(--muted);font-size:11.5px;letter-spacing:.04em}
@@ -50,25 +65,25 @@
     .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted);font-size:11px;white-space:nowrap}
     .topbar .pill,.topbar .pill.is-ok,.topbar .pill.is-live{padding:0;border:0;background:transparent}
     .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
-    .pill.is-ok{color:#c9f7e0;border-color:rgba(53,208,127,.35);background:rgba(53,208,127,.1)}
+    .pill.is-ok{color:var(--ink);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 10%,transparent)}
     .pill.is-ok .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
-    .pill.is-live{color:#cfe8ff;border-color:rgba(47,155,255,.4);background:rgba(47,155,255,.12)}
+    .pill.is-live{color:var(--ink);border-color:color-mix(in srgb,var(--accent) 40%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
     .pill.is-live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 1.4s ease-in-out infinite}
 
     /* ---------- Halaman Mic ---------- */
     .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
-    .mic-orb{position:relative;display:grid;place-items:center;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#54b6ff,#1672df 72%);color:#fff;box-shadow:0 0 0 12px rgba(47,155,255,.08),0 0 70px rgba(47,155,255,.38);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+    .mic-orb{position:relative;display:grid;place-items:center;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle at 32% 26%,var(--accent-soft),var(--accent-deep) 72%);color:#fff;box-shadow:0 0 0 12px color-mix(in srgb,var(--accent) 8%,transparent),0 0 70px color-mix(in srgb,var(--accent) 38%,transparent);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
     .mic-orb:active{transform:scale(.97)}
     .mic-orb svg{width:84px;height:84px;fill:currentColor;filter:drop-shadow(0 4px 10px #003c)
     }
-    .mic-orb::after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1px solid rgba(47,155,255,.35);animation:orb-pulse 2.6s ease-out infinite}
+    .mic-orb::after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);animation:orb-pulse 2.6s ease-out infinite}
     .mic-orb.is-muted{background:radial-gradient(circle at 32% 26%,#5c6b7a,#2c3946 72%);box-shadow:0 0 0 12px rgba(255,255,255,.04),0 0 40px rgba(0,0,0,.5)}
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
     .level{display:flex;align-items:center;justify-content:center;gap:4px;height:clamp(60px,10vh,88px);margin-top:16px}
-    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .05s linear,opacity .2s ease}
+    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,var(--eq-top),var(--eq-bottom));opacity:.55;transition:height .05s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:8%!important;opacity:.22}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
@@ -136,9 +151,9 @@
     .offset-control output{min-width:46px;text-align:right;font:11px ui-monospace,Consolas,monospace;color:var(--muted)}
 
     /* Panel setting penuh, muncul dari kanan */
-    .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:0;background:#0a1622;overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
+    .settings-panel{top:0;bottom:0;left:auto;right:0;width:min(340px,88vw);height:100%;border-radius:0;padding-top:0;background:var(--panel-bg);overflow:auto;transform:translateX(102%);box-shadow:-24px 0 60px #000c;transition:transform .26s cubic-bezier(.2,.8,.2,1),visibility 0s .26s}
     .settings-panel.is-open{transform:translateX(0);transition:transform .26s cubic-bezier(.2,.8,.2,1)}
-    .settings-panel .sheet-head{position:sticky;top:0;z-index:2;margin:0 -18px 10px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:#102a40;border-bottom:1px solid rgba(255,255,255,.1)}
+    .settings-panel .sheet-head{position:sticky;top:0;z-index:2;margin:0 -18px 10px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
     .settings-panel .sheet-head h2{display:flex;align-items:center;gap:8px}
     .settings-panel .sheet-head-icon{width:18px;height:18px;min-width:18px;fill:var(--accent)}
     .switch{position:relative;width:46px;height:27px;border-radius:999px;background:#2a3a4a;transition:background .2s}
@@ -162,8 +177,8 @@
     .room-row button{padding:0 13px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12px;font-weight:750;white-space:nowrap}
     .room-actions{display:flex;flex-direction:column;gap:7px;margin-top:7px}
     .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
-    .room-actions [data-room-scan]{border-color:transparent;background:linear-gradient(180deg,#8fd6ff,#2f9bff);color:#04121f;font-weight:750}
-    .room-actions [data-mic-reconnect]{border-color:#1a9c5b;background:linear-gradient(180deg,#35d07f,#1a9c5b);color:#f2fff8;font-weight:750}
+    .room-actions [data-room-scan]{border-color:transparent;background:linear-gradient(180deg,var(--eq-top),var(--eq-bottom));color:#04121f;font-weight:750}
+    .room-actions [data-mic-reconnect]{border-color:var(--green-bottom);background:linear-gradient(180deg,var(--green-top),var(--green-bottom));color:#f2fff8;font-weight:750}
     .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
     .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
     .audio-unlock{position:absolute;z-index:4;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;border-radius:999px;background:#fff;color:#111;font-size:11.5px;font-weight:700;box-shadow:0 8px 24px #000a}
@@ -339,6 +354,13 @@
             Pengaturan kamera
           </h2>
           <button class="sheet-close" data-sheet-close type="button" aria-label="Tutup">×</button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Theme</span>
+          <div class="seg" data-group="theme">
+            <button data-value="dark" type="button">Dark</button>
+            <button data-value="senja" class="is-active" type="button">Senja</button>
+          </div>
         </div>
         <div class="seg-row">
           <span class="seg-label">Resolusi</span>

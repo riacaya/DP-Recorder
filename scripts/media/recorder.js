@@ -639,11 +639,12 @@
   const RESOLUTIONS = { "720p": [1280, 720], "1080p": [1920, 1080], "4K": [3840, 2160] };
   const RATIOS = { "9:16": [9, 16], "3:4": [3, 4], "1:1": [1, 1], "4:3": [4, 3], "16:9": [16, 9] };
   const RATIO_STORAGE_KEY = "dpr-ratio";
+  const THEME_STORAGE_KEY = "dpr-theme";
   const camera = {
     stream: null,
     facing: "environment",
     request: 0,
-    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", watermark: false },
+    settings: { resolution: "1080p", fps: "30", format: "webm", bitrate: "128", offset: 0, ratio: "full", theme: "senja", watermark: false },
   };
   const video = $("#recorder-camera");
   const placeholder = $("[data-cam-placeholder]");
@@ -681,6 +682,16 @@
 
   const saveRatio = (value) => {
     try { localStorage.setItem(RATIO_STORAGE_KEY, value); } catch (_) {}
+  };
+
+  const applyTheme = (theme) => {
+    const value = theme === "dark" ? "dark" : "senja";
+    camera.settings.theme = value;
+    document.documentElement.dataset.theme = value;
+    try { localStorage.setItem(THEME_STORAGE_KEY, value); } catch (_) {}
+    $$('[data-group="theme"] button').forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.value === value);
+    });
   };
 
   const stopCamera = () => {
@@ -1283,6 +1294,7 @@
       $$("button", group).forEach((item) => item.classList.toggle("is-active", item === button));
       if (key === "resolution") $("[data-cam-res]").textContent = value;
       if (key === "ratio") { saveRatio(value); updateGuide(); }
+      if (key === "theme") applyTheme(value);
       if ((key === "resolution" || key === "fps") && camera.stream && !recordSession) {
         stopCamera();
         void startCamera();
@@ -1299,6 +1311,7 @@
   $$('[data-group="ratio"] button').forEach((button) => {
     button.classList.toggle("is-active", button.dataset.value === camera.settings.ratio);
   });
+  try { applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "senja"); } catch (_) { applyTheme("senja"); }
   window.addEventListener("resize", updateGuide);
   void refreshPermissions();
 
