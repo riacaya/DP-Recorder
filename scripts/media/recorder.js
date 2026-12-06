@@ -503,25 +503,25 @@
     orb.classList.toggle("is-denied", state === "denied");
     level.classList.toggle("is-live", live);
     level.classList.toggle("is-paused", !live);
-    dot.classList.toggle("is-on", live);
-    dot.classList.toggle("is-off", !live);
+    dot?.classList.toggle("is-on", live);
+    dot?.classList.toggle("is-off", !live);
 
     if (live) {
       title.textContent = "Mikrofon aktif";
       sub.textContent = "";
-      status.textContent = "Mikrofon aktif";
+      if (status) status.textContent = "Mikrofon aktif";
     } else if (state === "muted") {
       title.textContent = "Mikrofon dibisukan";
       sub.textContent = "Ketuk ikon mikrofon untuk mengaktifkan lagi.";
-      status.textContent = "Dibisukan (mute)";
+      if (status) status.textContent = "Dibisukan (mute)";
     } else if (state === "denied") {
       title.textContent = "Mikrofon tidak tersedia";
       sub.textContent = detail;
-      status.textContent = "Akses mikrofon gagal";
+      if (status) status.textContent = "Akses mikrofon gagal";
     } else {
       title.textContent = "Menunggu mikrofon";
       sub.textContent = "Menyiapkan akses mikrofon…";
-      status.textContent = "Menyiapkan…";
+      if (status) status.textContent = "Menyiapkan…";
     }
   };
 

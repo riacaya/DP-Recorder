@@ -72,12 +72,6 @@
     .level.is-paused span{height:6px!important;opacity:.22}
     .mic-title{margin:8px 0 0;font-size:21px;font-weight:750;letter-spacing:-.01em}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
-    .mic-facts{display:flex;flex-direction:column;gap:8px;width:100%;max-width:300px;margin-top:16px;padding:13px 15px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03);text-align:left}
-    .fact{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted)}
-    .fact .dot{width:8px;height:8px;min-width:8px;border-radius:50%;background:#4a5b6b}
-    .fact .dot.is-on{background:var(--ok);box-shadow:0 0 9px var(--ok)}
-    .fact .dot.is-off{background:#4a5b6b}
-    .fact strong{margin-left:auto;color:var(--ink);font-size:11px;font-weight:600;font-family:ui-monospace,Consolas,monospace}
     .ghost-btn{margin-top:14px;padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12.5px}
     .ghost-btn:active{background:rgba(255,255,255,.1)}
     .peer-log{margin:10px 0 0;max-width:300px;color:#ffb3ba;font:10.5px/1.4 ui-monospace,Consolas,monospace;text-align:center;word-break:break-word}
@@ -204,7 +198,6 @@
       .mic-title{font-size:18px;margin-top:2px}
       .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
-      .mic-facts{margin-top:4px;padding:10px 12px}
       .ghost-btn{margin-top:4px;padding:8px 16px}
     }
   </style>
@@ -274,9 +267,6 @@
           <p class="room-error" data-room-error hidden></p>
         </div>
         <p class="perm-line" data-perm-line hidden></p>
-        <div class="mic-facts">
-          <div class="fact"><span class="dot is-off" data-mic-dot></span><span data-mic-status>Izin mikrofon belum diberikan</span></div>
-        </div>
         <button class="ghost-btn" data-mic-reconnect type="button">Hubungkan ulang</button>
         <p class="peer-log" data-mic-log hidden></p>
       </div>
