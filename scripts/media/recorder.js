@@ -804,12 +804,39 @@
     if (camera.settings.watermark) startGeolocation();
     else { stopGeolocation(); geo.position = null; geo.error = ""; }
     renderGpsStatus();
+    renderCameraMeta();
   };
   watermarkToggle?.addEventListener("click", () => setWatermark(!camera.settings.watermark));
 
   const pad2 = (value) => String(value).padStart(2, "0");
   const formatStamp = (date) =>
     `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+
+  // Label ringkas di bawah ukuran kamera, diambil dari setting aktif.
+  let wmClock = 0;
+  const tickWatermark = () => {
+    if (activeView !== "camera" || !camera.settings.watermark) {
+      clearInterval(wmClock);
+      wmClock = 0;
+      return;
+    }
+    const el = $("[data-cam-wm-text]");
+    if (el) el.textContent = `WM ${formatStamp(new Date()).slice(11)}`;
+  };
+  const renderCameraMeta = () => {
+    const setText = (selector, text) => {
+      const el = $(selector);
+      if (el) el.textContent = text;
+    };
+    setText("[data-cam-fps]", `${camera.settings.fps} FPS`);
+    setText("[data-cam-format]", String(camera.settings.format || "").toUpperCase());
+    setText("[data-cam-ratio]", camera.settings.ratio === "full" ? "FULL" : camera.settings.ratio);
+    $("[data-cam-wm]")?.classList.toggle("hidden", !camera.settings.watermark);
+    if (camera.settings.watermark) {
+      tickWatermark();
+      if (!wmClock) wmClock = setInterval(tickWatermark, 1000);
+    }
+  };
 
   const drawWatermark = (ctx, width, height) => {
     if (!camera.settings.watermark) return;
@@ -1221,6 +1248,7 @@
         stopCamera();
         void startCamera();
       }
+      renderCameraMeta();
     });
   });
 
@@ -1258,4 +1286,6 @@
       mp4Button.title = "MP4 tidak didukung browser ini";
     }
   }
+
+  renderCameraMeta();
 })();

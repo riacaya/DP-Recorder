@@ -98,6 +98,8 @@
     .cam-labels .chip i{box-shadow:0 0 8px var(--danger)}
     .cam-labels .chip svg{width:11px;height:11px;min-width:11px;fill:currentColor}
     .chip.is-ok{color:#c9f7e0}
+    .chip-meta{color:#8ba3b8;font-family:ui-monospace,Consolas,monospace;font-size:10px}
+    .chip-wm{color:#ffd479;font-family:ui-monospace,Consolas,monospace;font-size:10px}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:#0009;backdrop-filter:blur(8px);font-size:10.5px;letter-spacing:.06em;font-weight:700;white-space:nowrap}
     .chip i{width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1.2s ease-in-out infinite}
     .chip.is-muted{color:#ffd7db;border-color:rgba(255,77,94,.4)}
@@ -310,6 +312,13 @@
           <span class="chip chip-res">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H3V4Zm2 2v9h14V6H5Zm5 13h4v2h-4v-2Z"/></svg>
             <span data-cam-res>1080p</span>
+          </span>
+          <span class="chip chip-meta"><span data-cam-fps>30 FPS</span></span>
+          <span class="chip chip-meta"><span data-cam-format>WEBM</span></span>
+          <span class="chip chip-meta"><span data-cam-ratio>FULL</span></span>
+          <span class="chip chip-wm hidden" data-cam-wm>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Zm2 8h8v2H8v-2Z"/></svg>
+            <span data-cam-wm-text>WM 00:00:00</span>
           </span>
         </div>
         <div class="cam-timer hidden" data-timer>00:00:00</div>
