@@ -846,7 +846,7 @@
       return;
     }
     const el = $("[data-cam-wm-text]");
-    if (el) el.textContent = `WM ${geo.city ? `${geo.city} ` : ""}${formatStamp(new Date()).slice(11)}`;
+    if (el) el.textContent = `${geo.city ? `${geo.city} ` : ""}${formatStamp(new Date()).slice(11)}`;
   };
   const renderCameraMeta = () => {
     const setText = (selector, text) => {
@@ -865,10 +865,8 @@
 
   const drawWatermark = (ctx, width, height) => {
     if (!camera.settings.watermark) return;
-    const lines = [];
-    if (geo.city) lines.push(geo.city);
-    else if (geo.position) lines.push(`${geo.position.latitude.toFixed(4)}, ${geo.position.longitude.toFixed(4)}`);
-    lines.push(formatStamp(new Date()));
+    const time = formatStamp(new Date()).slice(11);
+    const lines = [geo.city ? `${geo.city} ${time}` : time];
     const fontSize = Math.max(14, Math.round(width * 0.026));
     const lineHeight = Math.round(fontSize * 1.35);
     const pad = Math.round(fontSize * 0.6);
