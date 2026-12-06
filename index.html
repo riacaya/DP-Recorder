@@ -86,6 +86,8 @@
       font:600 10px/1.45 ui-monospace,Consolas,monospace;
       letter-spacing:.06em;
     }
+    .mic-meta{display:flex;align-items:center;gap:5px;color:var(--muted);font:11px ui-monospace,Consolas,monospace}
+    .mic-meta svg{width:11px;height:11px;min-width:11px;fill:currentColor}
     .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
     .mic-orb{position:relative;display:grid;place-items:center;width:clamp(140px,24vh,196px);height:clamp(140px,24vh,196px);border-radius:50%;background:radial-gradient(circle at 32% 26%,var(--accent-soft),var(--accent-deep) 72%);color:#fff;box-shadow:0 0 0 12px color-mix(in srgb,var(--accent) 8%,transparent),0 0 70px color-mix(in srgb,var(--accent) 38%,transparent);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
@@ -342,11 +344,17 @@
         </div>
         <div class="seg-row">
           <span class="seg-label">Kode kamera</span>
-          <strong class="gps-status" data-mic-settings-code>–</strong>
+          <strong class="mic-meta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.65 10A6 6 0 0 0 7 6a6 6 0 0 0 0 12 6 6 0 0 0 5.65-4H14v3h3v-3h2v-3h-6.35ZM7 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg>
+            <span data-mic-settings-code>–</span>
+          </strong>
         </div>
         <div class="seg-row">
           <span class="seg-label">Status koneksi</span>
-          <strong class="gps-status" data-mic-settings-status>Menunggu kamera</strong>
+          <strong class="mic-meta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
+            <span data-mic-settings-status>Menunggu kamera</span>
+          </strong>
         </div>
         <p class="sheet-note">Pengaturan mic dan koneksi lainnya menyusul.</p>
       </div>
