@@ -48,13 +48,23 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var lanBridge: LanBridge
 
-    /** Simpan blob dari JS ke folder Download/DPR lewat MediaStore. */
+    private class PendingFile(val uri: Uri?, val stream: java.io.OutputStream, val displayName: String)
+
+    /**
+     * Simpan blob dari JS ke folder Download/DPR lewat MediaStore.
+     *
+     * Video bisa puluhan MB, jadi dikirim bertahap (chunk base64) agar tidak
+     * menumpuk satu string raksasa di bridge.
+     */
     private inner class FileSaver {
+        private val pending = java.util.Collections.synchronizedMap(HashMap<String, PendingFile>())
+        private var counter = 0
+
         @JavascriptInterface
-        fun saveFile(filename: String, mimeType: String, base64: String): Boolean {
+        fun startFile(filename: String, mimeType: String): String {
             return try {
                 val cleanName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                val bytes = Base64.decode(base64, Base64.DEFAULT)
+                val token = "${System.currentTimeMillis()}-${++counter}"
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, cleanName)
@@ -63,16 +73,13 @@ class MainActivity : Activity() {
                         put(MediaStore.Downloads.IS_PENDING, 1)
                     }
                     val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: return false
-                    try {
-                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                        values.clear()
-                        values.put(MediaStore.Downloads.IS_PENDING, 0)
-                        contentResolver.update(uri, values, null, null)
-                    } catch (error: Exception) {
+                        ?: return ""
+                    val stream = contentResolver.openOutputStream(uri)
+                    if (stream == null) {
                         contentResolver.delete(uri, null, null)
-                        throw error
+                        return ""
                     }
+                    pending[token] = PendingFile(uri, stream, cleanName)
                 } else {
                     @Suppress("DEPRECATION")
                     val dir = File(
@@ -80,16 +87,74 @@ class MainActivity : Activity() {
                         "DPR",
                     )
                     dir.mkdirs()
-                    FileOutputStream(File(dir, cleanName)).use { it.write(bytes) }
+                    pending[token] = PendingFile(null, FileOutputStream(File(dir, cleanName)), cleanName)
+                }
+                token
+            } catch (error: Exception) {
+                Log.w(TAG, "startFile gagal: $filename", error)
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun appendChunk(token: String, base64: String): Boolean {
+            val file = pending[token] ?: return false
+            return try {
+                file.stream.write(Base64.decode(base64, Base64.DEFAULT))
+                true
+            } catch (error: Exception) {
+                Log.w(TAG, "appendChunk gagal", error)
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun finishFile(token: String): Boolean {
+            val file = pending.remove(token) ?: return false
+            return try {
+                file.stream.flush()
+                file.stream.close()
+                if (file.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                    contentResolver.update(file.uri, values, null, null)
                 }
                 runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Disimpan di Download/DPR/$cleanName", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Disimpan di Download/DPR/${file.displayName}",
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 }
                 true
             } catch (error: Exception) {
-                Log.w(TAG, "gagal simpan $filename", error)
+                Log.w(TAG, "finishFile gagal", error)
+                if (file.uri != null) {
+                    try { contentResolver.delete(file.uri, null, null) } catch (_: Exception) {}
+                }
                 false
             }
+        }
+
+        @JavascriptInterface
+        fun cancelFile(token: String): Boolean {
+            val file = pending.remove(token) ?: return false
+            try { file.stream.close() } catch (_: Exception) {}
+            if (file.uri != null) {
+                try { contentResolver.delete(file.uri, null, null) } catch (_: Exception) {}
+            }
+            return true
+        }
+
+        /** Jalur lama untuk file kecil. */
+        @JavascriptInterface
+        fun saveFile(filename: String, mimeType: String, base64: String): Boolean {
+            val token = startFile(filename, mimeType)
+            if (token.isEmpty()) return false
+            if (!appendChunk(token, base64)) {
+                cancelFile(token)
+                return false
+            }
+            return finishFile(token)
         }
     }
 

@@ -1354,25 +1354,32 @@
     ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
   };
 
+  const blobToBase64 = (blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result).split(",")[1] || "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
   // Simpan blob: di APK lewat bridge MediaStore (Download/DPR), di browser
-  // lewat tautan unduhan biasa.
-  const saveBlob = (blob, filename) => {
-    if (window.AndroidFileSaver?.saveFile) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        try {
-          const base64 = String(reader.result).split(",")[1] || "";
-          const ok = window.AndroidFileSaver.saveFile(
-            filename,
-            blob.type || "application/octet-stream",
-            base64,
-          );
-          if (!ok) setCameraLog("Gagal menyimpan file ke Download/DPR.");
-        } catch (error) {
-          setCameraLog("Gagal menyimpan file: " + (error?.message || error));
+  // lewat tautan unduhan biasa. Video dikirim bertahap agar hemat memori.
+  const saveBlob = async (blob, filename) => {
+    const saver = window.AndroidFileSaver;
+    if (saver?.startFile && saver?.appendChunk && saver?.finishFile) {
+      const token = saver.startFile(filename, blob.type || "application/octet-stream");
+      if (!token) { setCameraLog("Gagal menyimpan file ke Download/DPR."); return; }
+      const chunkSize = 512 * 1024;
+      try {
+        for (let offset = 0; offset < blob.size; offset += chunkSize) {
+          const chunk = blob.slice(offset, offset + chunkSize);
+          const base64 = await blobToBase64(chunk);
+          if (!saver.appendChunk(token, base64)) throw new Error("gagal menulis data");
         }
-      };
-      reader.readAsDataURL(blob);
+        if (!saver.finishFile(token)) throw new Error("gagal menyelesaikan file");
+      } catch (error) {
+        try { saver.cancelFile?.(token); } catch (_) {}
+        setCameraLog("Gagal menyimpan file: " + (error?.message || error));
+      }
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -1397,7 +1404,7 @@
     canvas.toBlob((blob) => {
       if (!blob) return;
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
-      saveBlob(blob, `dual-phone-photo-${stamp}.jpg`);
+      void saveBlob(blob, `dual-phone-photo-${stamp}.jpg`);
       const flash = $("[data-cam-flash]");
       if (flash) {
         flash.classList.remove("is-on");
@@ -1718,7 +1725,7 @@
       const extension = type.includes("mp4") ? "mp4" : "webm";
       const blob = new Blob(chunks, { type });
       const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
-      saveBlob(blob, `dual-phone-recording-${stamp}.${extension}`);
+      void saveBlob(blob, `dual-phone-recording-${stamp}.${extension}`);
       setCameraLog("");
     };
     recorder.start(1000);
