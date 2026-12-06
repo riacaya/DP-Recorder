@@ -80,6 +80,7 @@ namespace DualPhoneRecorderShell
     {
         private readonly WebView2 _web;
         private LanServer _lan;
+        private MdnsResponder _mdns;
         private ClientWebSocket _client;
 
         public MainForm()
@@ -166,6 +167,8 @@ namespace DualPhoneRecorderShell
                 }
                 _lan.Start(Program.LanPort);
                 string ip = LocalIp();
+                if (_mdns == null) _mdns = new MdnsResponder(Program.LanPort, ip);
+                _mdns.Start();
                 Program.Log("LAN server: " + ip + ":" + Program.LanPort);
                 return "{\"ok\":true,\"ip\":" + JsonQuote(ip) + ",\"port\":" + Program.LanPort + "}";
             }
@@ -235,6 +238,8 @@ namespace DualPhoneRecorderShell
         {
             try { if (_lan != null) _lan.Stop(); } catch { }
             _lan = null;
+            try { if (_mdns != null) _mdns.Stop(); } catch { }
+            _mdns = null;
             try { if (_client != null) _client.Dispose(); } catch { }
             _client = null;
         }
@@ -522,6 +527,187 @@ namespace DualPhoneRecorderShell
             try { _client.Close(); } catch { }
             _client = null;
             _stream = null;
+        }
+    }
+
+    /// <summary>
+    /// mDNS responder minimal agar HP Android (NsdManager) menemukan
+    /// layanan _dprecorder._tcp tanpa PeerJS.
+    /// </summary>
+    internal class MdnsResponder
+    {
+        private const string ServiceType = "_dprecorder._tcp.local";
+        private const string Instance = "DualPhoneRecorder";
+        private const string InstanceFull = Instance + "." + ServiceType;
+        private const string HostName = "dprecorder.local";
+        private static readonly IPAddress Multicast = IPAddress.Parse("224.0.0.251");
+
+        private readonly int _port;
+        private readonly string _ip;
+        private UdpClient _udp;
+        private Thread _thread;
+        private volatile bool _running;
+
+        public MdnsResponder(int port, string ip)
+        {
+            _port = port;
+            _ip = ip;
+        }
+
+        public void Start()
+        {
+            if (_running) return;
+            _udp = new UdpClient();
+            _udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            _udp.ExclusiveAddressUse = false;
+            _udp.Client.Bind(new IPEndPoint(IPAddress.Any, 5353));
+            try { _udp.JoinMulticastGroup(Multicast, IPAddress.Parse(_ip)); }
+            catch { _udp.JoinMulticastGroup(Multicast); }
+            try
+            {
+                _udp.Client.SetSocketOption(
+                    SocketOptionLevel.IP,
+                    SocketOptionName.MulticastInterface,
+                    IPAddress.Parse(_ip).GetAddressBytes());
+            }
+            catch { }
+            _udp.MulticastLoopback = true;
+            _running = true;
+            _thread = new Thread(Loop);
+            _thread.IsBackground = true;
+            _thread.Start();
+            Program.Log("mDNS: " + InstanceFull + " -> " + _ip + ":" + _port);
+        }
+
+        public void Stop()
+        {
+            _running = false;
+            try { _udp.Close(); } catch { }
+            _udp = null;
+        }
+
+        private void Loop()
+        {
+            var remote = new IPEndPoint(IPAddress.Any, 0);
+            while (_running)
+            {
+                try
+                {
+                    byte[] data = _udp.Receive(ref remote);
+                    Handle(data);
+                }
+                catch
+                {
+                    if (_running) Thread.Sleep(80);
+                }
+            }
+        }
+
+        private void Handle(byte[] data)
+        {
+            if (data.Length < 12) return;
+            if ((data[2] & 0x80) != 0) return; // abaikan respons
+            int questions = (data[4] << 8) | data[5];
+            if (questions <= 0) return;
+            int offset = 12;
+            bool match = false;
+            for (int i = 0; i < questions; i++)
+            {
+                string name;
+                int type;
+                int cls;
+                if (!ReadQuestion(data, ref offset, out name, out type, out cls)) return;
+                string lower = name.ToLowerInvariant().TrimEnd('.');
+                if (lower == ServiceType && (type == 12 || type == 255)) match = true;
+                else if (lower == InstanceFull.ToLowerInvariant() && (type == 33 || type == 16 || type == 255)) match = true;
+                else if (lower == HostName && (type == 1 || type == 255)) match = true;
+                else if (lower == "_services._dns-sd._udp.local" && type == 12) match = true;
+            }
+            if (!match) return;
+            byte[] packet = Build();
+            try { _udp.Send(packet, packet.Length, new IPEndPoint(Multicast, 5353)); }
+            catch (Exception ex) { Program.Log("mDNS kirim gagal: " + ex.Message); }
+        }
+
+        private static bool ReadQuestion(byte[] data, ref int offset, out string name, out int type, out int cls)
+        {
+            name = "";
+            type = 0;
+            cls = 0;
+            var labels = new List<string>();
+            while (offset < data.Length)
+            {
+                int length = data[offset++];
+                if (length == 0) break;
+                if ((length & 0xC0) != 0) return false;
+                if (offset + length > data.Length) return false;
+                labels.Add(Encoding.ASCII.GetString(data, offset, length));
+                offset += length;
+            }
+            if (offset + 4 > data.Length) return false;
+            type = (data[offset] << 8) | data[offset + 1];
+            cls = (data[offset + 2] << 8) | data[offset + 3];
+            offset += 4;
+            name = string.Join(".", labels.ToArray());
+            return true;
+        }
+
+        private byte[] Build()
+        {
+            var answers = new List<byte[]>();
+            answers.Add(Record(ServiceType, 12, 120, false, NameBytes(InstanceFull)));
+
+            var srv = new List<byte>();
+            srv.Add(0); srv.Add(0); // priority
+            srv.Add(0); srv.Add(0); // weight
+            srv.Add((byte)(_port >> 8)); srv.Add((byte)(_port & 0xFF));
+            srv.AddRange(NameBytes(HostName));
+            answers.Add(Record(InstanceFull, 33, 120, true, srv.ToArray()));
+            answers.Add(Record(InstanceFull, 16, 120, true, new byte[] { 0 }));
+            answers.Add(Record(HostName, 1, 120, true, IPAddress.Parse(_ip).GetAddressBytes()));
+
+            var packet = new List<byte>();
+            packet.Add(0); packet.Add(0);          // ID
+            packet.Add(0x84); packet.Add(0x00);    // respons, authoritative
+            packet.Add(0); packet.Add(0);          // questions
+            packet.Add((byte)(answers.Count >> 8));
+            packet.Add((byte)(answers.Count & 0xFF));
+            packet.Add(0); packet.Add(0);          // authority
+            packet.Add(0); packet.Add(0);          // additional
+            foreach (var answer in answers) packet.AddRange(answer);
+            return packet.ToArray();
+        }
+
+        private static byte[] Record(string name, int type, int ttl, bool flush, byte[] rdata)
+        {
+            var list = new List<byte>();
+            list.AddRange(NameBytes(name));
+            list.Add((byte)(type >> 8));
+            list.Add((byte)(type & 0xFF));
+            list.Add((byte)(flush ? 0x80 : 0x00));
+            list.Add(1); // class IN
+            list.Add((byte)(ttl >> 24));
+            list.Add((byte)(ttl >> 16));
+            list.Add((byte)(ttl >> 8));
+            list.Add((byte)(ttl & 0xFF));
+            list.Add((byte)(rdata.Length >> 8));
+            list.Add((byte)(rdata.Length & 0xFF));
+            list.AddRange(rdata);
+            return list.ToArray();
+        }
+
+        private static byte[] NameBytes(string name)
+        {
+            var list = new List<byte>();
+            foreach (string part in name.Split('.'))
+            {
+                if (part.Length == 0) continue;
+                byte[] bytes = Encoding.ASCII.GetBytes(part);
+                list.Add((byte)bytes.Length);
+                list.AddRange(bytes);
+            }
+            list.Add(0);
+            return list.ToArray();
         }
     }
 }
