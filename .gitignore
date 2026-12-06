@@ -9,6 +9,9 @@ android-app/captures/
 # Secrets & signing (lokal saja)
 secrets/
 
+# Repo user-site terpisah (di-push ke GitHub sendiri)
+riacaya.github.io/
+
 # OS
 Thumbs.db
 .DS_Store

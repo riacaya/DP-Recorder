@@ -14,15 +14,19 @@ https://riacaya.github.io/.well-known/assetlinks.json
 ```
 
 ## Cara deploy
-1. Buat/clone repo user site: `riacaya.github.io` (harus repo dengan nama itu).
-2. Buat folder `.well-known/` di root repo.
-3. Salin `app-links/assetlinks.json` ke `.well-known/assetlinks.json`.
-4. Commit dan push ke branch `main`, aktifkan GitHub Pages untuk repo itu.
-5. Instal ulang APK, lalu cek verifikasi:
-   ```
-   adb shell pm get-app-links com.dprecorder.app
-   ```
-   Status harus `verified`.
+Repo user site `riacaya.github.io` sudah dibuat, berisi
+`.well-known/assetlinks.json`, dan GitHub Pages aktif untuk branch `main`.
+Salinan repo lokal ada di `riacaya.github.io/` (di-.gitignore oleh repo ini).
+
+Setelah Pages selesai build, cek:
+```
+https://riacaya.github.io/.well-known/assetlinks.json
+```
+Instal ulang APK, lalu:
+```
+adb shell pm get-app-links com.dprecorder.app
+```
+Status harus `verified`.
 
 ## Catatan
 - Fingerprint di `assetlinks.json` adalah sertifikat release yang sekarang
