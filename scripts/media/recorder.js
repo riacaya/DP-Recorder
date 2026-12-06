@@ -26,9 +26,9 @@
     shell.dataset.view = name;
     if (name !== "mic") { stopMicPeer(); stopMic(); }
     if (name !== "camera") {
+      stopRecording();
       stopCameraPeer();
       stopCamera();
-      stopTimer();
       closeSheet();
     }
     if (name === "mic") void startMic();
@@ -532,14 +532,16 @@
   };
 
   $("[data-flip]").addEventListener("click", async () => {
+    stopRecording();
     camera.facing = camera.facing === "environment" ? "user" : "environment";
     stopCamera();
     await startCamera();
   });
 
-  /* Timer rekaman (visual tahap UI). */
-  let timerId = 0;
-  let timerStart = 0;
+  /* Perekaman: video kamera + audio mic HP lawan. */
+  let recordTimer = 0;
+  let recordStart = 0;
+  let recordSession = null;
   const timerEl = $("[data-timer]");
   const recButton = $("[data-rec]");
 
@@ -551,24 +553,101 @@
     return `${hours}:${minutes}:${seconds}`;
   };
 
-  const stopTimer = () => {
-    if (!timerId) return;
-    clearInterval(timerId);
-    timerId = 0;
+  const mp4Mime = () => {
+    const candidates = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a",
+      "video/mp4",
+    ];
+    return candidates.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || "";
+  };
+
+  const webmMime = () => {
+    const candidates = [
+      "video/webm;codecs=vp9,opus",
+      "video/webm;codecs=vp8,opus",
+      "video/webm",
+    ];
+    return candidates.find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || "";
+  };
+
+  const mimeForFormat = (format) =>
+    (format === "mp4" ? mp4Mime() : webmMime()) || webmMime() || mp4Mime();
+
+  const stopRecording = (discard = false) => {
+    const session = recordSession;
+    if (!session) return;
+    session.discard = discard;
+    recordSession = null;
+    try { session.recorder.stop(); } catch (_) {}
+    clearInterval(recordTimer);
+    recordTimer = 0;
     timerEl.classList.add("hidden");
     timerEl.textContent = "00:00:00";
     recButton.classList.remove("is-recording");
   };
 
-  recButton.addEventListener("click", () => {
-    if (timerId) { stopTimer(); return; }
-    timerStart = Date.now();
+  const startRecording = () => {
+    if (!window.MediaRecorder) { setCameraLog("Browser tidak mendukung perekaman."); return; }
+    if (!camera.stream) { setCameraLog("Kamera belum siap untuk merekam."); return; }
+    if (!remoteAudioStream) { setCameraLog("Mic lawan belum terhubung."); return; }
+    const requested = camera.settings.format;
+    const mimeType = mimeForFormat(requested);
+    if (!mimeType) { setCameraLog("Format rekaman tidak didukung browser."); return; }
+    if (requested === "mp4" && !mimeType.startsWith("video/mp4")) {
+      setCameraLog("MP4 tidak didukung browser; merekam sebagai WebM.");
+    }
+    const stream = new MediaStream([
+      ...camera.stream.getVideoTracks(),
+      ...remoteAudioStream.getAudioTracks(),
+    ]);
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 4000000,
+        audioBitsPerSecond: (Number(camera.settings.bitrate) || 128) * 1000,
+      });
+    } catch (error) {
+      setCameraLog(`Gagal memulai rekaman: ${error?.name || "error"}`);
+      return;
+    }
+    const chunks = [];
+    const session = { recorder, chunks, discard: false };
+    recordSession = session;
+    recorder.ondataavailable = (event) => {
+      if (event.data?.size) chunks.push(event.data);
+    };
+    recorder.onerror = () => setCameraLog("Terjadi error saat merekam.");
+    recorder.onstop = () => {
+      if (session.discard || !chunks.length) return;
+      const type = recorder.mimeType || mimeType;
+      const extension = type.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type });
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..+/, "").replace("T", "-");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `dual-phone-recording-${stamp}.${extension}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setCameraLog("");
+    };
+    recorder.start(1000);
+    recordStart = Date.now();
     timerEl.textContent = "00:00:00";
     timerEl.classList.remove("hidden");
     recButton.classList.add("is-recording");
-    timerId = setInterval(() => {
-      timerEl.textContent = formatDuration(Date.now() - timerStart);
+    recordTimer = setInterval(() => {
+      timerEl.textContent = formatDuration(Date.now() - recordStart);
     }, 250);
+  };
+
+  recButton.addEventListener("click", () => {
+    if (recordSession) { stopRecording(); return; }
+    startRecording();
   });
 
   /* Sheet pengaturan. */
@@ -600,10 +679,25 @@
       camera.settings[key] = value;
       $$("button", group).forEach((item) => item.classList.toggle("is-active", item === button));
       if (key === "resolution") $("[data-cam-res]").textContent = value;
-      if ((key === "resolution" || key === "fps") && camera.stream && !timerId) {
+      if ((key === "resolution" || key === "fps") && camera.stream && !recordSession) {
         stopCamera();
         void startCamera();
       }
     });
   });
+
+  // Format default mengikuti dukungan browser: MP4 bila tersedia, jika tidak WebM.
+  if (mp4Mime()) {
+    camera.settings.format = "mp4";
+    const formatGroup = $('[data-group="format"]');
+    $$("button", formatGroup).forEach((button) => {
+      button.classList.toggle("is-active", button.dataset.value === "mp4");
+    });
+  } else {
+    const mp4Button = $('[data-group="format"] button[data-value="mp4"]');
+    if (mp4Button) {
+      mp4Button.disabled = true;
+      mp4Button.title = "MP4 tidak didukung browser ini";
+    }
+  }
 })();
