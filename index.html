@@ -330,6 +330,21 @@
           <button class="switch" data-mic-mute aria-pressed="false" type="button" aria-label="Bisukan mikrofon"></button>
         </div>
         <div class="seg-row">
+          <span class="seg-label">Volume mic</span>
+          <div class="offset-control">
+            <input type="range" min="0" max="200" step="5" value="100" data-mic-volume aria-label="Volume mikrofon">
+            <output data-mic-volume-value>100%</output>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Echo</span>
+          <button class="switch" data-mic-echo aria-pressed="false" type="button" aria-label="Echo"></button>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Reverb</span>
+          <button class="switch" data-mic-reverb aria-pressed="false" type="button" aria-label="Reverb"></button>
+        </div>
+        <div class="seg-row">
           <span class="seg-label">Masukkan kode kamera</span>
           <div class="room-row">
             <input id="room-input" data-room-input placeholder="X7Q2M9" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false">

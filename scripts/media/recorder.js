@@ -367,7 +367,7 @@
     if (!micPeer?.open || !mic.stream || activeView !== "mic" || micCall) return;
     setMicConnection("searching");
     let call = null;
-    try { call = micPeer.call(cameraPeerIdFor(room.code), mic.stream); } catch (_) {}
+    try { call = micPeer.call(cameraPeerIdFor(room.code), mic.sendStream || mic.stream); } catch (_) {}
     if (!call) {
       setMicConnection("offline");
       scheduleMicRetry();
@@ -540,7 +540,7 @@
   /* ------------------------------------------------------------------ */
   /* Halaman Mic                                                       */
   /* ------------------------------------------------------------------ */
-  const mic = { stream: null, ctx: null, analyser: null, raf: 0, muted: false, request: 0, starting: false };
+  const mic = { stream: null, sendStream: null, ctx: null, analyser: null, raf: 0, muted: false, request: 0, starting: false };
 
   // Visualizer garis tipis (gaya equalizer musik): 64 garis simetris.
   const micLevel = $("[data-mic-level]");
@@ -549,6 +549,81 @@
     for (let index = 0; index < 64; index++) fragment.appendChild(document.createElement("span"));
     micLevel.appendChild(fragment);
   }
+
+  /* Efek suara mic: volume, echo, reverb. */
+  const MIC_FX_KEY = "dpr-mic-fx";
+  const loadMicFx = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(MIC_FX_KEY) || "{}");
+      return {
+        volume: Math.max(0, Math.min(200, Number(saved.volume) || 100)),
+        echo: Boolean(saved.echo),
+        reverb: Boolean(saved.reverb),
+      };
+    } catch (_) {
+      return { volume: 100, echo: false, reverb: false };
+    }
+  };
+  const savedFx = loadMicFx();
+  const micFx = {
+    volume: savedFx.volume / 100,
+    echo: savedFx.echo,
+    reverb: savedFx.reverb,
+    gain: null,
+    echoWet: null,
+    reverbWet: null,
+    delay: null,
+  };
+  const saveMicFx = () => {
+    try {
+      localStorage.setItem(MIC_FX_KEY, JSON.stringify({
+        volume: Math.round(micFx.volume * 100),
+        echo: micFx.echo,
+        reverb: micFx.reverb,
+      }));
+    } catch (_) {}
+  };
+  const createImpulse = (ctx, seconds = 1.2, decay = 2.4) => {
+    const rate = ctx.sampleRate;
+    const length = Math.floor(rate * seconds);
+    const impulse = ctx.createBuffer(2, length, rate);
+    for (let channel = 0; channel < 2; channel++) {
+      const data = impulse.getChannelData(channel);
+      for (let index = 0; index < length; index++) {
+        data[index] = (Math.random() * 2 - 1) * Math.pow(1 - index / length, decay);
+      }
+    }
+    return impulse;
+  };
+
+  const setMicVolume = (percent) => {
+    const value = Math.max(0, Math.min(200, Math.round(Number(percent) || 0)));
+    micFx.volume = value / 100;
+    if (micFx.gain) micFx.gain.gain.value = micFx.volume;
+    const input = $("[data-mic-volume]");
+    const output = $("[data-mic-volume-value]");
+    if (input) input.value = String(value);
+    if (output) output.textContent = `${value}%`;
+    saveMicFx();
+  };
+
+  const setMicEcho = (enabled) => {
+    micFx.echo = Boolean(enabled);
+    if (micFx.echoWet) micFx.echoWet.gain.value = micFx.echo ? 0.4 : 0;
+    $("[data-mic-echo]")?.setAttribute("aria-pressed", String(micFx.echo));
+    saveMicFx();
+  };
+
+  const setMicReverb = (enabled) => {
+    micFx.reverb = Boolean(enabled);
+    if (micFx.reverbWet) micFx.reverbWet.gain.value = micFx.reverb ? 0.35 : 0;
+    $("[data-mic-reverb]")?.setAttribute("aria-pressed", String(micFx.reverb));
+    saveMicFx();
+  };
+
+  $("[data-mic-volume]")?.addEventListener("input", (event) => setMicVolume(event.target.value));
+  $("[data-mic-echo]")?.addEventListener("click", () => setMicEcho(!micFx.echo));
+  $("[data-mic-reverb]")?.addEventListener("click", () => setMicReverb(!micFx.reverb));
 
   const updateMicUi = (state, detail = "") => {
     const orb = $("[data-mic-toggle]");
@@ -583,6 +658,12 @@
     mic.analyser = null;
     mic.stream?.getTracks().forEach((track) => track.stop());
     mic.stream = null;
+    mic.sendStream?.getTracks().forEach((track) => track.stop());
+    mic.sendStream = null;
+    micFx.gain = null;
+    micFx.echoWet = null;
+    micFx.reverbWet = null;
+    micFx.delay = null;
     try { mic.ctx?.close?.(); } catch (_) {}
     mic.ctx = null;
     mic.muted = false;
@@ -619,11 +700,46 @@
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       try { await ctx.resume?.(); } catch (_) {}
       if (ctx.state === "suspended") setMicLog("Ketuk layar sekali untuk mengaktifkan level suara.");
+      const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(analyser);
+      const gain = ctx.createGain();
+      gain.gain.value = micFx.volume;
+      const destination = ctx.createMediaStreamDestination();
+
+      // Echo: delay dengan umpan balik, dicampur ke output.
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = 0.28;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.32;
+      const echoWet = ctx.createGain();
+      echoWet.gain.value = micFx.echo ? 0.4 : 0;
+
+      // Reverb: konvolusi dengan impulse response sederhana.
+      const reverb = ctx.createConvolver();
+      reverb.buffer = createImpulse(ctx);
+      const reverbWet = ctx.createGain();
+      reverbWet.gain.value = micFx.reverb ? 0.35 : 0;
+
+      source.connect(gain);
+      gain.connect(analyser);
+      gain.connect(destination);
+      gain.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(echoWet);
+      echoWet.connect(destination);
+      gain.connect(reverb);
+      reverb.connect(reverbWet);
+      reverbWet.connect(destination);
+
+      micFx.gain = gain;
+      micFx.echoWet = echoWet;
+      micFx.reverbWet = reverbWet;
+      micFx.delay = delay;
       mic.ctx = ctx;
       mic.analyser = analyser;
+      mic.sendStream = destination.stream;
 
       const bars = $$("[data-mic-level] span");
       const data = new Uint8Array(analyser.frequencyBinCount);
@@ -1438,4 +1554,7 @@
   }
 
   renderCameraMeta();
+  setMicVolume(savedFx.volume);
+  setMicEcho(savedFx.echo);
+  setMicReverb(savedFx.reverb);
 })();
