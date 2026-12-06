@@ -1385,7 +1385,7 @@
     target.inert = true;
     target.setAttribute("aria-hidden", "true");
   };
-  $("[data-settings]").addEventListener("click", () => openSheet(settingsSheet));
+  $("[data-settings]").addEventListener("click", () => { openSheet(settingsSheet); void refreshConnectionDetails(); });
   $("[data-sheet-close]").addEventListener("click", closeSheet);
   $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
   $("[data-room-close]")?.addEventListener("click", closeSheet);
@@ -1478,7 +1478,7 @@
     micSheet.inert = !open;
     micSheet.setAttribute("aria-hidden", String(!open));
   };
-  $("[data-mic-settings]")?.addEventListener("click", () => setMicSheet(true));
+  $("[data-mic-settings]")?.addEventListener("click", () => { setMicSheet(true); void refreshConnectionDetails(); });
   $("[data-mic-sheet-close]")?.addEventListener("click", () => setMicSheet(false));
   micSheetBackdrop?.addEventListener("click", () => setMicSheet(false));
   $("[data-mic-mute]")?.addEventListener("click", () => {
@@ -1625,6 +1625,79 @@
       mp4Button.title = "MP4 tidak didukung browser ini";
     }
   }
+
+  /* Detail koneksi di panel setting kamera & mic. */
+  const connRoots = { camera: $("[data-sheet]"), mic: $("[data-mic-sheet]") };
+  let connPrev = { bytes: 0, time: 0 };
+
+  const audioStats = async (pc) => {
+    const out = { rtt: null, jitter: null, loss: null, bitrate: null };
+    if (!pc?.getStats) return out;
+    try {
+      const stats = await pc.getStats();
+      let bytes = 0;
+      let loss = 0;
+      let hasLoss = false;
+      stats.forEach((report) => {
+        if (report.type === "candidate-pair" && (report.nominated || report.selected) && typeof report.currentRoundTripTime === "number") {
+          out.rtt = report.currentRoundTripTime * 1000;
+        }
+        if (report.type === "remote-inbound-rtp" && report.kind === "audio") {
+          if (out.rtt == null && typeof report.roundTripTime === "number") out.rtt = report.roundTripTime * 1000;
+          if (typeof report.packetsLost === "number") { loss += report.packetsLost; hasLoss = true; }
+        }
+        if (report.type === "inbound-rtp" && report.kind === "audio") {
+          if (typeof report.jitter === "number") out.jitter = report.jitter * 1000;
+          if (typeof report.packetsLost === "number") { loss += report.packetsLost; hasLoss = true; }
+          bytes += report.bytesReceived || 0;
+        }
+        if (report.type === "outbound-rtp" && report.kind === "audio") bytes += report.bytesSent || 0;
+      });
+      if (hasLoss) out.loss = loss;
+      const now = performance.now();
+      if (connPrev.time && now > connPrev.time && bytes >= connPrev.bytes) {
+        out.bitrate = ((bytes - connPrev.bytes) * 8) / ((now - connPrev.time) / 1000) / 1000;
+      }
+      connPrev = { bytes, time: now };
+    } catch (_) {}
+    return out;
+  };
+
+  const setFields = (root, values) => {
+    if (!root) return;
+    Object.entries(values).forEach(([key, value]) => {
+      const el = root.querySelector(`[data-field="${key}"]`);
+      if (el) el.textContent = value;
+    });
+  };
+
+  const ms = (value) => (value == null ? "–" : `${Math.round(value)} ms`);
+
+  const refreshConnectionDetails = async () => {
+    if (activeView === "camera" && connRoots.camera?.classList.contains("is-open")) {
+      const stats = await audioStats(cameraCall?.peerConnection);
+      setFields(connRoots.camera, {
+        room: room.code || "–",
+        peer: room.code ? cameraPeerIdFor(room.code) : "–",
+        mic: remoteAudioStream ? "Terhubung" : "Belum terhubung",
+        path: $("[data-cam-path]")?.textContent || "–",
+        rtp: `${ms(stats.rtt)} · ${ms(stats.jitter)}`,
+        stream: `${stats.loss == null ? "–" : stats.loss} · ${stats.bitrate == null ? "–" : `${Math.round(stats.bitrate)} kbps`}`,
+        control: cameraData?.open ? "Aktif" : "Tidak",
+      });
+    } else if (activeView === "mic" && connRoots.mic?.classList.contains("is-open")) {
+      const stats = await audioStats(micCall?.peerConnection);
+      setFields(connRoots.mic, {
+        peer: micPeer?.id || "–",
+        camera: $("[data-mic-conn-text]")?.textContent || "–",
+        path: $("[data-mic-path]")?.textContent || "–",
+        rtp: `${ms(stats.rtt)} · ${ms(stats.jitter)}`,
+        stream: `${stats.loss == null ? "–" : stats.loss} · ${stats.bitrate == null ? "–" : `${Math.round(stats.bitrate)} kbps`}`,
+        control: micData?.open ? "Aktif" : "Tidak",
+      });
+    }
+  };
+  setInterval(() => { void refreshConnectionDetails(); }, 1500);
 
   renderCameraMeta();
   setMicVolume(savedFx.volume);
