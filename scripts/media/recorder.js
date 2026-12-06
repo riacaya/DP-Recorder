@@ -110,7 +110,21 @@
     }
   };
 
-  const setMicConnection = (state) => {
+  const setMicLog = (text) => {
+    const el = $("[data-mic-log]");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  };
+
+  const setCameraLog = (text) => {
+    const el = $("[data-cam-log]");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  };
+
+  const setMicConnection = (state, detail = "") => {
     const pill = $("[data-mic-conn]");
     const cameraCell = $("[data-mic-camera]");
     const cameraDot = $("[data-mic-camera-dot]");
@@ -125,7 +139,8 @@
       pill.textContent = "";
       const dot = document.createElement("span");
       dot.className = "dot";
-      pill.append(dot, document.createTextNode(labels[state] || labels.idle));
+      const label = state === "error" && detail ? `Gagal: ${detail}` : (labels[state] || labels.idle);
+      pill.append(dot, document.createTextNode(label));
       pill.classList.toggle("is-ok", state === "connected");
       pill.classList.toggle("is-live", state === "searching");
     }
@@ -145,7 +160,13 @@
 
   const createPeer = (id) => new Promise((resolve, reject) => {
     const instance = new Peer(id, PEER_OPTIONS);
+    const timer = setTimeout(() => {
+      cleanup();
+      try { instance.destroy(); } catch (_) {}
+      reject({ type: "timeout" });
+    }, 12000);
     const cleanup = () => {
+      clearTimeout(timer);
       instance.off("open", onOpen);
       instance.off("error", onError);
     };
@@ -171,6 +192,7 @@
     try { micPeer?.destroy(); } catch (_) {}
     micPeer = null;
     setMicConnection("idle");
+    setMicLog("");
   };
 
   const scheduleMicRetry = (delay = 3000) => {
@@ -208,12 +230,18 @@
       return;
     }
     micCall = call;
-    call.on("stream", () => setMicConnection("connected"));
+    call.on("stream", () => {
+      if (micCall !== call) return;
+      setMicConnection("connected");
+      setMicLog("");
+    });
     call.on("close", () => {
+      if (micCall !== call) return;
       micCall = null;
       if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
     });
     call.on("error", () => {
+      if (micCall !== call) return;
       micCall = null;
       if (activeView === "mic") { setMicConnection("offline"); scheduleMicRetry(); }
     });
@@ -230,11 +258,13 @@
       micPeer.on("error", (error) => {
         if (error?.type === "peer-unavailable") {
           setMicConnection("offline");
+          setMicLog("Kamera belum online (peer-unavailable).");
           scheduleMicRetry();
         } else if (error?.type === "unavailable-id") {
           try { micPeer?.destroy(); } catch (_) {}
           micPeer = null;
-          setMicConnection("error");
+          setMicConnection("error", "unavailable-id");
+          setMicLog("ID rc-mic-99 sedang dipakai; menunggu server melepas…");
           scheduleMicRetry(4000);
         }
       });
@@ -245,7 +275,8 @@
     } catch (error) {
       micPeerStarting = false;
       micPeer = null;
-      setMicConnection(error?.type === "unavailable-id" ? "error" : "offline");
+      setMicConnection(error?.type === "unavailable-id" ? "error" : "offline", error?.type || "");
+      setMicLog(`PeerJS: ${error?.type || "gagal membuat peer"}`);
       scheduleMicRetry(error?.type === "unavailable-id" ? 4000 : 3000);
     }
   };
@@ -264,6 +295,7 @@
     try { silentCtx?.close?.(); } catch (_) {}
     silentCtx = null;
     setCameraMicConnected(false);
+    setCameraLog("");
   };
 
   const scheduleCameraRetry = (delay = 3000) => {
@@ -279,23 +311,29 @@
       cameraPeer = await createPeer(CAMERA_PEER_ID);
       cameraPeerStarting = false;
       cameraPeer.on("call", (call) => {
+        // Hanya satu panggilan aktif: tutup sisa percobaan sebelumnya.
+        if (cameraCall && cameraCall !== call) { try { cameraCall.close(); } catch (_) {} }
         try { call.answer(silentStream()); } catch (_) { return; }
         cameraCall = call;
         call.on("stream", (stream) => {
+          if (cameraCall !== call) return;
           remoteAudioStream = stream;
           if (remoteAudio) {
             remoteAudio.srcObject = stream;
             remoteAudio.play().catch(() => {});
           }
           setCameraMicConnected(true);
+          setCameraLog("");
         });
         call.on("close", () => {
+          if (cameraCall !== call) return;
           cameraCall = null;
           remoteAudioStream = null;
           if (remoteAudio) remoteAudio.srcObject = null;
           setCameraMicConnected(false);
         });
         call.on("error", () => {
+          if (cameraCall !== call) return;
           cameraCall = null;
           setCameraMicConnected(false);
         });
@@ -304,6 +342,7 @@
         if (error?.type === "unavailable-id") {
           try { cameraPeer?.destroy(); } catch (_) {}
           cameraPeer = null;
+          setCameraLog("ID rc-camera-99 sedang dipakai; menunggu server melepas…");
           scheduleCameraRetry(4000);
         }
       });
@@ -313,6 +352,7 @@
     } catch (error) {
       cameraPeerStarting = false;
       cameraPeer = null;
+      setCameraLog(`PeerJS: ${error?.type || "gagal membuat peer"}`);
       scheduleCameraRetry(error?.type === "unavailable-id" ? 4000 : 3000);
     }
   };
