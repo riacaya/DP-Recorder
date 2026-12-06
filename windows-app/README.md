@@ -11,6 +11,13 @@ powershell -ExecutionPolicy Bypass -File windows-app\build-shell.ps1
 Butuh .NET Framework 4.x (`csc.exe`) dan WebView2 Runtime (bawaan Windows 11).
 Hasil: `windows-app/DualPhoneRecorder.exe`.
 
+## Paket instalasi ZIP
+```
+powershell -ExecutionPolicy Bypass -File windows-app\build-zip.ps1
+```
+Hasil: `download/DP-Recorder-Windows.zip`. Ekstrak, lalu klik kanan
+`PASANG.ps1` → *Run with PowerShell*. Shortcut desktop dibuat dengan ikon logo.
+
 ## Menjalankan
 ```
 windows-app\DualPhoneRecorder.exe

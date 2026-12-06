@@ -72,6 +72,20 @@
   $("[data-guide-close]")?.addEventListener("click", () => setGuide(false));
   guideBackdrop?.addEventListener("click", () => setGuide(false));
 
+  /* Sembunyikan tombol instal yang tidak relevan dengan perangkat ini. */
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const isWindows = /Windows/i.test(navigator.userAgent);
+  const inAndroidApp = isAndroid && !!window.AndroidFileSaver;
+  const inWindowsApp = isWindows && !!window.DPLan;
+  const apkButton = $("[data-install-apk]");
+  const windowsButton = $("[data-install-windows]");
+  if (apkButton) apkButton.hidden = !isAndroid || inAndroidApp;
+  if (windowsButton) windowsButton.hidden = !isWindows || inWindowsApp;
+  if (apkButton?.hidden && windowsButton?.hidden) {
+    const installs = $(".role-installs");
+    if (installs) installs.hidden = true;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Bantuan pesan error media                                          */
   /* ------------------------------------------------------------------ */

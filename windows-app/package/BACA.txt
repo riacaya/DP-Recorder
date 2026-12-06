@@ -1,0 +1,25 @@
+DUAL PHONE RECORDER - Windows
+
+Isi paket:
+  DualPhoneRecorder.exe
+  Microsoft.Web.WebView2.*.dll
+  WebView2Loader.dll
+  dprecorder.ico
+  PASANG.ps1
+
+CARA PASANG
+1. Ekstrak file ZIP ini ke folder mana saja.
+2. Klik kanan PASANG.ps1 -> "Run with PowerShell".
+   Atau buka PowerShell di folder ini lalu jalankan:
+      powershell -ExecutionPolicy Bypass -File .\PASANG.ps1
+3. Shortcut "Dual Phone Recorder" akan muncul di Desktop dengan ikon aplikasi.
+
+SYARAT
+- Windows 10/11
+- Microsoft Edge WebView2 Runtime (biasanya sudah terpasang)
+- Internet untuk memuat halaman aplikasi (kecuali mode LAN dengan server lokal)
+
+CATATAN
+- Aplikasi memuat https://riacaya.github.io/DP-Recorder/
+- Log: %LOCALAPPDATA%\DualPhoneRecorder\shell.log
+- Port LAN: 8765 (izinkan di Windows Firewall saat diminta)

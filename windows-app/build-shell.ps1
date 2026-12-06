@@ -41,6 +41,8 @@ $Rsp.Add("/target:winexe")
 $Rsp.Add("/platform:anycpu")
 $Rsp.Add("/optimize+")
 $Rsp.Add('/out:"' + $OutExe + '"')
+$FileIco = Join-Path $RootDir "dprecorder.ico"
+if (Test-Path $FileIco) { $Rsp.Add('/win32icon:"' + $FileIco + '"') }
 $Rsp.Add("/r:System.dll")
 $Rsp.Add("/r:System.Core.dll")
 $Rsp.Add("/r:System.Drawing.dll")

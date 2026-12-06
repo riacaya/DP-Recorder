@@ -57,6 +57,7 @@
     .role-text strong{display:block;font-size:14px;letter-spacing:.08em}
     .role-text small{display:block;margin-top:3px;color:var(--muted);font-size:12px}
     .role-foot{margin:0;color:var(--muted);font-size:11.5px;letter-spacing:.04em}
+    .role-installs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
     .role-install{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-decoration:none}
     .role-install svg{width:13px;height:13px;fill:var(--accent)}
     .role-install:active{background:rgba(255,255,255,.1)}
@@ -332,10 +333,16 @@
         </button>
       </div>
       <p class="role-foot">Dua HP terhubung langsung lewat WebRTC</p>
-      <a class="role-install" href="download/DP-Recorder.apk" download="DP-Recorder.apk">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11.2l4.6-4.6L18 11l-6 6-6-6 1.4-1.4L12 14.2V3ZM5 19h14v2H5v-2Z"/></svg>
-        Install APK
-      </a>
+      <div class="role-installs">
+        <a class="role-install" data-install-apk href="download/DP-Recorder.apk" download="DP-Recorder.apk">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85-.29-.15-.65-.06-.83.22l-1.88 3.24a11.463 11.463 0 0 0-8.94 0L5.65 5.67c-.19-.29-.58-.38-.87-.2-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+          Install APK
+        </a>
+        <a class="role-install" data-install-windows href="download/DP-Recorder-Windows.zip" download="DP-Recorder-Windows.zip">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.6 10.4 4.6v7H3v-6Zm8.4-1.2L21 3v8.6h-9.6V4.4ZM3 12.6h7.4v7L3 18.4v-5.8Zm8.4 0H21V21l-9.6-1.4v-7Z"/></svg>
+          Install Windows
+        </a>
+      </div>
       <p class="role-credit">By<br><strong>RiaCaya</strong></p>
 
       <div class="sheet-backdrop" data-guide-backdrop></div>
