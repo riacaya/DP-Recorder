@@ -632,7 +632,10 @@
   /* Halaman Kamera                                                    */
   /* ------------------------------------------------------------------ */
   const RESOLUTIONS = { "720p": [1280, 720], "1080p": [1920, 1080], "4K": [3840, 2160] };
-  const RATIOS = { "9:16": [9, 16], "3:4": [3, 4], "1:1": [1, 1], "4:3": [4, 3], "16:9": [16, 9] };
+  // Rasio dinyatakan relatif potret; saat HP miring otomatis dibalik.
+  // 4:3 dan 16:9 identik dengan 3:4 dan 9:16 setelah orientasi diterapkan.
+  const RATIOS = { "9:16": [9, 16], "3:4": [3, 4], "1:1": [1, 1] };
+  const LEGACY_RATIOS = { "4:3": "3:4", "16:9": "9:16" };
   const RATIO_STORAGE_KEY = "dpr-ratio";
 
   // Orientasi file mengikuti posisi HP (tegak = potret, miring = lanskap).
@@ -697,7 +700,8 @@
 
   const loadRatio = () => {
     try {
-      const value = localStorage.getItem(RATIO_STORAGE_KEY);
+      let value = localStorage.getItem(RATIO_STORAGE_KEY);
+      if (LEGACY_RATIOS[value]) value = LEGACY_RATIOS[value];
       return value === "full" || RATIOS[value] ? value : "full";
     } catch (_) {
       return "full";
