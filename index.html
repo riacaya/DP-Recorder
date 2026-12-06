@@ -48,6 +48,7 @@
     .icon-btn:active{background:rgba(255,255,255,.1)}
     .topbar-title{flex:1;font-size:12.5px;font-weight:800;letter-spacing:.16em}
     .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--muted);font-size:11px;white-space:nowrap}
+    .topbar .pill,.topbar .pill.is-ok,.topbar .pill.is-live{padding:0;border:0;background:transparent}
     .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
     .pill.is-ok{color:#c9f7e0;border-color:rgba(53,208,127,.35);background:rgba(53,208,127,.1)}
     .pill.is-ok .dot{background:var(--ok);box-shadow:0 0 10px var(--ok)}
@@ -66,8 +67,8 @@
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:72px;margin-top:16px}
-    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
+    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:clamp(60px,10vh,88px);margin-top:16px}
+    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .05s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
     .level.is-paused span{height:8%!important;opacity:.22}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
@@ -187,10 +188,10 @@
       .role-card{padding:19px}
     }
     @media (max-height:760px){
-      .mic-body{justify-content:space-evenly;gap:4px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+      .mic-body{justify-content:space-evenly;gap:2px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       .mic-orb{width:140px;height:140px}
       .mic-orb svg{width:52px;height:52px}
-      .level{height:50px;margin-top:8px}
+      .level{margin-top:8px}
       .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
     }
@@ -259,8 +260,8 @@
             <button data-mic-reconnect type="button">Hubungkan ulang</button>
           </div>
           <p class="room-error" data-room-error hidden></p>
+          <p class="peer-log" data-mic-log hidden></p>
         </div>
-        <p class="peer-log" data-mic-log hidden></p>
       </div>
       <div class="scan-overlay hidden" data-scan-overlay>
         <video data-scan-video autoplay muted playsinline></video>

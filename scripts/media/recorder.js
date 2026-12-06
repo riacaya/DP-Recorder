@@ -579,16 +579,25 @@
 
       const bars = $$("[data-mic-level] span");
       const data = new Uint8Array(analyser.fftSize);
+      const smoothed = new Array(bars.length).fill(0);
       const tick = () => {
         if (!mic.analyser) return;
         mic.analyser.getByteTimeDomainData(data);
+        const segment = data.length / bars.length;
         bars.forEach((bar, index) => {
-          // Sampel waveform di sepanjang buffer. Flex center membuat bar
+          // Puncak waveform pada segmen bar ini. Flex center membuat bar
           // memanjang ke atas dan ke bawah sekaligus seperti sinyal.
-          const sample = data[Math.floor(((index + 0.5) / bars.length) * data.length)];
-          const amplitude = Math.min(1, Math.abs(sample - 128) / 96);
-          // Persentase terhadap tinggi wadah: ikut membesar di layar besar.
-          bar.style.height = `${Math.round(8 + amplitude * 84)}%`;
+          let peak = 0;
+          const start = Math.floor(index * segment);
+          const end = Math.floor((index + 1) * segment);
+          for (let i = start; i < end; i++) {
+            peak = Math.max(peak, Math.abs(data[i] - 128));
+          }
+          const target = Math.min(1, peak / 96);
+          // Serang cepat, lepas pelan, dengan nilai pecahan agar halus.
+          const factor = target > smoothed[index] ? 0.45 : 0.18;
+          smoothed[index] += (target - smoothed[index]) * factor;
+          bar.style.height = `${(8 + smoothed[index] * 84).toFixed(1)}%`;
         });
         mic.raf = requestAnimationFrame(tick);
       };
