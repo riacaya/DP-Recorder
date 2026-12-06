@@ -87,14 +87,9 @@
       font:600 10px/1.45 ui-monospace,Consolas,monospace;
       letter-spacing:.06em;
     }
-    .mic-rec{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:transparent;transition:transform .16s ease,opacity .2s ease}
-    .mic-rec span{width:46px;height:46px;border-radius:50%;background:var(--danger);transition:border-radius .16s ease,transform .16s ease}
-    .mic-rec.is-recording span{border-radius:9px;transform:scale(.72)}
-    .mic-rec:disabled{opacity:.3}
-    .mic-rec:active{transform:scale(.96)}
     .mic-meta{display:flex;align-items:center;gap:5px;color:var(--muted);font:11px ui-monospace,Consolas,monospace}
     .mic-meta svg{width:11px;height:11px;min-width:11px;fill:currentColor}
-    .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
+    .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(112px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
     .mic-orb{position:relative;display:grid;place-items:center;width:clamp(140px,24vh,196px);height:clamp(140px,24vh,196px);border-radius:50%;background:radial-gradient(circle at 32% 26%,var(--accent-soft),var(--accent-deep) 72%);color:#fff;box-shadow:0 0 0 12px color-mix(in srgb,var(--accent) 8%,transparent),0 0 70px color-mix(in srgb,var(--accent) 38%,transparent);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
     .mic-orb:active{transform:scale(.97)}
@@ -154,6 +149,7 @@
     .rec-btn span{width:54px;height:54px;border-radius:50%;background:var(--danger);transition:border-radius .16s ease,transform .16s ease,background .16s ease}
     .rec-btn.is-recording span{border-radius:10px;transform:scale(.72);background:#ff2d42}
     .rec-btn:active{transform:scale(.96)}
+    .rec-btn:disabled{opacity:.3}
 
     /* Sheet setting */
     .sheet-backdrop{position:absolute;inset:0;z-index:8;background:#0008;opacity:0;pointer-events:none;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s}
@@ -196,9 +192,6 @@
     .room-sheet.is-open{opacity:1;transform:translate(-50%,-50%) scale(1);transition:transform .22s ease,opacity .22s ease}
 
     /* ---------- Ruangan: kode & QR ---------- */
-    .room-card{width:100%;max-width:300px;margin-top:14px;padding:12px 13px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.03);text-align:left}
-    .room-label{display:flex;align-items:center;gap:6px;margin-bottom:7px;color:var(--muted);font-size:10.5px;letter-spacing:.14em;font-weight:700}
-    .room-label svg{width:11px;height:11px;min-width:11px;fill:currentColor}
     .room-actions button{display:flex;align-items:center;justify-content:center;gap:7px}
     .room-actions button svg{width:12px;height:12px;min-width:12px;fill:currentColor}
     .room-row{display:flex;gap:7px}
@@ -209,7 +202,6 @@
     .room-actions button{flex:1;padding:8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:var(--ink);font-size:11.5px}
     .room-actions [data-room-scan]{border-color:transparent;background:linear-gradient(180deg,var(--eq-top),var(--eq-bottom));color:#04121f;font-weight:750}
     .room-actions [data-mic-reconnect]{border-color:var(--green-bottom);background:linear-gradient(180deg,var(--green-top),var(--green-bottom));color:#f2fff8;font-weight:750}
-    .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
     .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
     .audio-unlock{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;margin:2px 0 0;padding:0;border:0;background:transparent;color:#ffd479;font-size:10px;font-weight:600;text-shadow:0 1px 3px #000c;text-align:left}
     .audio-unlock svg{width:11px;height:11px;min-width:11px;fill:currentColor}
@@ -239,7 +231,6 @@
       .mic-body{justify-content:space-evenly;gap:2px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
       .mic-orb{width:140px;height:140px}
       .level{margin-top:8px}
-      .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
     }
   </style>
@@ -315,15 +306,15 @@
           </button>
           <div class="level" data-mic-level aria-hidden="true"></div>
         </div>
-        <button class="mic-rec" data-mic-rec type="button" aria-pressed="false" aria-label="Mulai rekam" disabled><span></span></button>
-        <div class="room-card">
-          <div class="room-actions">
-            <button data-room-scan type="button">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg>
-              Scan QR
-            </button>
-          </div>
-        </div>
+      </div>
+      <div class="cam-bar mic-bar">
+        <button class="cam-btn" data-room-scan type="button" aria-label="Scan QR">
+          <span class="cam-btn-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg></span>
+        </button>
+        <button class="rec-btn" data-mic-rec type="button" aria-pressed="false" aria-label="Mulai rekam" disabled><span></span></button>
+        <button class="cam-btn" data-mic-reconnect type="button" aria-label="Hubungkan ulang">
+          <span class="cam-btn-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8Zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3Z"/></svg></span>
+        </button>
       </div>
       <div class="sheet-backdrop" data-mic-sheet-backdrop></div>
       <div class="sheet settings-panel" data-mic-sheet inert aria-hidden="true">

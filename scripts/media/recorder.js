@@ -680,7 +680,7 @@
     try { micData.send({ type: "record-toggle" }); } catch (_) {}
   });
 
-  $("[data-mic-reconnect]").addEventListener("click", () => {
+  $$("[data-mic-reconnect]").forEach((button) => button.addEventListener("click", () => {
     const input = $("[data-room-input]");
     const code = normalizeRoomCode(input?.value || "");
     if (code) {
@@ -691,7 +691,7 @@
     stopMicPeer();
     stopMic();
     void startMic();
-  });
+  }));
 
   /* ------------------------------------------------------------------ */
   /* Halaman Kamera                                                    */
