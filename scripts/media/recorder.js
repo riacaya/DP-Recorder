@@ -838,7 +838,7 @@
       const qr = window.qrcode(0, "M");
       qr.addData(roomMicUrl());
       qr.make();
-      container.innerHTML = qr.createSvgTag(4, 2);
+      container.innerHTML = qr.createSvgTag(4, 4);
     } catch (_) {
       container.replaceChildren();
     }
@@ -905,16 +905,19 @@
     applyRoomCode(roomInput.value);
   });
 
-  /* Scan QR kamera (butuh BarcodeDetector). */
-  const scan = { stream: null, timer: 0, detector: null };
+  /* Scan QR kamera: BarcodeDetector bila ada, jika tidak jsQR. */
+  const scan = { stream: null, timer: 0, detector: null, active: false };
   const scanOverlay = $("[data-scan-overlay]");
   const scanVideo = $("[data-scan-video]");
   const scanText = $("[data-scan-text]");
   const scanButton = $("[data-room-scan]");
+  const scanCanvas = document.createElement("canvas");
+  const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
   const stopScan = () => {
     clearTimeout(scan.timer);
     scan.timer = 0;
+    scan.active = false;
     scan.detector = null;
     scan.stream?.getTracks().forEach((track) => track.stop());
     scan.stream = null;
@@ -922,8 +925,24 @@
     scanOverlay?.classList.add("hidden");
   };
 
+  const detectWithJsQr = () => {
+    if (!window.jsQR || !scanVideo || scanVideo.readyState < 2) return "";
+    const width = scanVideo.videoWidth;
+    const height = scanVideo.videoHeight;
+    if (!width || !height) return "";
+    // Batasi ukuran agar jsQR tetap ringan di video resolusi tinggi.
+    const scale = Math.min(1, 640 / width);
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    scanCanvas.width = w;
+    scanCanvas.height = h;
+    scanCtx.drawImage(scanVideo, 0, 0, w, h);
+    const image = scanCtx.getImageData(0, 0, w, h);
+    return window.jsQR(image.data, w, h, { inversionAttempts: "dontInvert" })?.data || "";
+  };
+
   const startScan = async () => {
-    if (!("BarcodeDetector" in window)) {
+    if (!("BarcodeDetector" in window) && !window.jsQR) {
       setRoomError("Scan QR tidak didukung browser ini. Ketik kode manual.");
       return;
     }
@@ -932,22 +951,29 @@
       return;
     }
     try {
-      const detector = new BarcodeDetector({ formats: ["qr_code"] });
+      const detector = "BarcodeDetector" in window ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
       scan.detector = detector;
+      scan.active = true;
       scan.stream = stream;
       scanOverlay.classList.remove("hidden");
       scanVideo.srcObject = stream;
       await scanVideo.play().catch(() => {});
       if (scanText) scanText.textContent = "Arahkan ke QR code di HP kamera…";
       const tick = async () => {
-        if (!scan.detector) return;
+        if (!scan.active) return;
+        let raw = "";
         try {
-          const codes = await scan.detector.detect(scanVideo);
-          const code = normalizeRoomCode(codes?.[0]?.rawValue || "");
-          if (code) { stopScan(); applyRoomCode(code); return; }
+          if (scan.detector) {
+            const codes = await scan.detector.detect(scanVideo);
+            raw = codes?.[0]?.rawValue || "";
+          } else {
+            raw = detectWithJsQr();
+          }
         } catch (_) {}
-        scan.timer = setTimeout(tick, 300);
+        const code = normalizeRoomCode(raw);
+        if (code) { stopScan(); applyRoomCode(code); return; }
+        scan.timer = setTimeout(tick, 250);
       };
       tick();
     } catch (error) {
@@ -957,7 +983,7 @@
   };
 
   if (scanButton) {
-    if ("BarcodeDetector" in window) scanButton.addEventListener("click", () => void startScan());
+    if ("BarcodeDetector" in window || window.jsQR) scanButton.addEventListener("click", () => void startScan());
     else scanButton.hidden = true;
   }
   $("[data-scan-close]")?.addEventListener("click", stopScan);
