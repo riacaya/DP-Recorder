@@ -582,7 +582,8 @@
           // memanjang ke atas dan ke bawah sekaligus seperti sinyal.
           const sample = data[Math.floor(((index + 0.5) / bars.length) * data.length)];
           const amplitude = Math.min(1, Math.abs(sample - 128) / 96);
-          bar.style.height = `${6 + Math.round(amplitude * 38)}px`;
+          // Persentase terhadap tinggi wadah: ikut membesar di layar besar.
+          bar.style.height = `${Math.round(8 + amplitude * 84)}%`;
         });
         mic.raf = requestAnimationFrame(tick);
       };

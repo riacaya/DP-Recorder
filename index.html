@@ -55,21 +55,21 @@
     .pill.is-live .dot{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:blink 1.4s ease-in-out infinite}
 
     /* ---------- Halaman Mic ---------- */
-    .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
+    .mic-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:10px;padding:12px 24px calc(24px + env(safe-area-inset-bottom));overflow-y:auto;text-align:center}
     .mic-orb-wrap{position:relative;display:grid;place-items:center;margin:10px 0 2px}
-    .mic-orb{position:relative;display:grid;place-items:center;width:168px;height:168px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#54b6ff,#1672df 72%);color:#fff;box-shadow:0 0 0 12px rgba(47,155,255,.08),0 0 70px rgba(47,155,255,.38);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+    .mic-orb{position:relative;display:grid;place-items:center;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#54b6ff,#1672df 72%);color:#fff;box-shadow:0 0 0 12px rgba(47,155,255,.08),0 0 70px rgba(47,155,255,.38);transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
     .mic-orb:active{transform:scale(.97)}
-    .mic-orb svg{width:62px;height:62px;fill:currentColor;filter:drop-shadow(0 4px 10px #003c)
+    .mic-orb svg{width:70px;height:70px;fill:currentColor;filter:drop-shadow(0 4px 10px #003c)
     }
     .mic-orb::after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1px solid rgba(47,155,255,.35);animation:orb-pulse 2.6s ease-out infinite}
     .mic-orb.is-muted{background:radial-gradient(circle at 32% 26%,#5c6b7a,#2c3946 72%);box-shadow:0 0 0 12px rgba(255,255,255,.04),0 0 40px rgba(0,0,0,.5)}
     .mic-orb.is-muted::after{border-color:rgba(255,255,255,.12);animation:none}
     .mic-orb.is-denied{background:radial-gradient(circle at 32% 26%,#ff7d89,#c42a3a 72%);box-shadow:0 0 0 12px rgba(255,77,94,.08),0 0 60px rgba(255,77,94,.28)}
     .mic-orb.is-denied::after{border-color:rgba(255,77,94,.35);animation:none}
-    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;margin-top:20px}
-    .level span{width:4px;height:6px;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
+    .level{display:flex;align-items:center;justify-content:center;gap:4px;height:56px;margin-top:16px}
+    .level span{width:5px;height:8%;border-radius:2px;background:linear-gradient(180deg,#8fd6ff,#2f9bff);opacity:.55;transition:height .08s linear,opacity .2s ease}
     .level.is-live span{opacity:1}
-    .level.is-paused span{height:6px!important;opacity:.22}
+    .level.is-paused span{height:8%!important;opacity:.22}
     .mic-title{margin:8px 0 0;font-size:21px;font-weight:750;letter-spacing:-.01em}
     .mic-sub{margin:0;color:var(--muted);font-size:13px;max-width:280px}
     .ghost-btn{margin-top:14px;padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.04);color:var(--ink);font-size:12.5px}
@@ -191,10 +191,10 @@
       .role-card{padding:19px}
     }
     @media (max-height:760px){
-      .mic-body{justify-content:flex-start;gap:6px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-      .mic-orb{width:104px;height:104px}
-      .mic-orb svg{width:38px;height:38px}
-      .level{height:30px;margin-top:8px}
+      .mic-body{justify-content:space-evenly;gap:6px;padding-top:4px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+      .mic-orb{width:120px;height:120px}
+      .mic-orb svg{width:44px;height:44px}
+      .level{height:38px;margin-top:8px}
       .mic-title{font-size:18px;margin-top:2px}
       .room-card{margin-top:4px;padding:10px 11px}
       .room-row input{padding:8px 10px}
