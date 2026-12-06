@@ -111,7 +111,7 @@
     .chip i{width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1.2s ease-in-out infinite}
     .chip.is-muted{color:#ffd7db;border-color:rgba(255,77,94,.4)}
     .chip-res{color:#cfe8ff}
-    .cam-timer{position:absolute;z-index:3;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:#000a;border:1px solid rgba(255,255,255,.14);font:600 12px ui-monospace,Consolas,monospace;letter-spacing:.08em;backdrop-filter:blur(8px)}
+    .cam-timer{display:inline-flex;align-items:center;gap:7px;margin:2px 0 0;padding:0;border:0;background:transparent;font:600 10.5px ui-monospace,Consolas,monospace;letter-spacing:.08em;text-shadow:0 1px 3px #000c}
     .cam-timer::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1s ease-in-out infinite}
     .cam-peer-log{position:static;margin:2px 0 0;padding:0;max-width:100%;border-radius:0;background:transparent;text-align:left;text-shadow:0 1px 3px #000c}
     .cam-notice{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;max-width:82%;color:#fff;font-size:15px;font-weight:600;line-height:1.45;text-align:center;text-shadow:0 2px 10px #000d,0 0 2px #000;background:transparent;pointer-events:none}
@@ -181,7 +181,7 @@
     .room-actions [data-mic-reconnect]{border-color:var(--green-bottom);background:linear-gradient(180deg,var(--green-top),var(--green-bottom));color:#f2fff8;font-weight:750}
     .room-error{margin:7px 0 0;color:#ff8f9a;font-size:11px;line-height:1.4}
     .room-hint{margin:7px 0 0;color:#647d90;font-size:10.5px;line-height:1.45}
-    .audio-unlock{position:absolute;z-index:4;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;border-radius:999px;background:#fff;color:#111;font-size:11.5px;font-weight:700;box-shadow:0 8px 24px #000a}
+    .audio-unlock{display:inline-flex;align-self:flex-start;margin:2px 0 0;padding:0;border:0;background:transparent;color:#ffd479;font-size:10px;font-weight:600;text-shadow:0 1px 3px #000c;text-align:left}
     .qr-wrap{display:grid;place-items:center;width:196px;height:196px;margin:10px auto 4px;padding:10px;border-radius:16px;background:#fff}
     .qr-wrap svg{display:block;width:100%;height:100%}
     .qr-code{display:block;margin:12px auto 2px;font:800 26px ui-monospace,Consolas,monospace;letter-spacing:.26em;text-align:center;text-indent:.26em;color:var(--ink)}
@@ -327,10 +327,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Zm2 8h8v2H8v-2Z"/></svg>
             <span data-cam-wm-text>WM 00:00:00</span>
           </span>
+          <div class="cam-timer hidden" data-timer>00:00:00</div>
+          <button class="audio-unlock hidden" data-audio-unlock type="button">🔊 Aktifkan suara mic</button>
           <p class="peer-log cam-peer-log" data-cam-log hidden></p>
         </div>
-        <div class="cam-timer hidden" data-timer>00:00:00</div>
-        <button class="audio-unlock hidden" data-audio-unlock type="button">🔊 Aktifkan suara mic</button>
       </div>
       <div class="cam-bar">
         <button class="cam-btn" data-flip type="button">
