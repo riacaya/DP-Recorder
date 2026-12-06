@@ -15,9 +15,6 @@
   const views = $$(".view", shell);
 
   let activeView = "role";
-  // Saat dibuka lewat QR (?cam=) tanpa gestur, mic baru dimulai setelah ketukan
-  // pengguna agar izin dan AudioContext tidak diblokir browser HP.
-  let micStartOnGesture = false;
 
   /* ------------------------------------------------------------------ */
   /* Navigasi antar halaman                                             */
@@ -38,17 +35,7 @@
     if (name === "mic") {
       const input = $("[data-room-input]");
       if (input && !input.value && room.code) input.value = room.code;
-      if (micStartOnGesture) {
-        micStartOnGesture = false;
-        updateMicUi("idle");
-        const sub = $("[data-mic-sub]");
-        if (sub) sub.textContent = "Ketuk ikon mikrofon untuk mengaktifkan.";
-        const orb = $("[data-mic-toggle]");
-        const start = () => { orb?.removeEventListener("pointerdown", start); void startMic(); };
-        orb?.addEventListener("pointerdown", start);
-      } else {
-        void startMic();
-      }
+      void startMic();
     }
     if (name === "camera") { void startCamera(); void connectCameraPeer(); updateGuide(); }
   };
@@ -1329,7 +1316,6 @@
     room.code = initialCode;
     saveRoomCode(initialCode);
     if (roomInput) roomInput.value = initialCode;
-    micStartOnGesture = true;
     showView("mic");
   }
 
