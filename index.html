@@ -90,12 +90,16 @@
     .cam-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;color:var(--muted);text-align:center}
     .cam-placeholder svg{width:54px;height:54px;fill:currentColor;opacity:.7}
     .cam-placeholder p{margin:0;font-size:12.5px;max-width:240px;line-height:1.5}
-    .cam-top{position:absolute;z-index:3;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .cam-top{position:absolute;z-index:3;top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;align-items:center}
     .cam-top .icon-btn{background:#0009;border-color:rgba(255,255,255,.2);backdrop-filter:blur(8px)}
+    .cam-labels{position:absolute;z-index:3;top:calc(58px + env(safe-area-inset-top));left:14px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:72%;pointer-events:none}
+    .cam-labels .chip{padding:1px 0;border:0;background:transparent;backdrop-filter:none;text-shadow:0 1px 3px #000c;letter-spacing:.08em}
+    .cam-labels .chip-room{pointer-events:auto}
+    .cam-labels .chip i{box-shadow:0 0 8px var(--danger)}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:#0009;backdrop-filter:blur(8px);font-size:10.5px;letter-spacing:.06em;font-weight:700;white-space:nowrap}
     .chip i{width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1.2s ease-in-out infinite}
     .chip.is-muted{color:#ffd7db;border-color:rgba(255,77,94,.4)}
-    .chip-res{margin-left:auto;color:#cfe8ff;border-color:rgba(47,155,255,.35)}
+    .chip-res{color:#cfe8ff}
     .cam-timer{position:absolute;z-index:3;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 11px;border-radius:999px;background:#000a;border:1px solid rgba(255,255,255,.14);font:600 12px ui-monospace,Consolas,monospace;letter-spacing:.08em;backdrop-filter:blur(8px)}
     .cam-timer::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--danger);animation:blink 1s ease-in-out infinite}
     .cam-peer-log{position:absolute;z-index:4;left:12px;right:12px;bottom:12px;margin:0;padding:6px 9px;border-radius:10px;background:#000b;text-align:center}
@@ -275,6 +279,8 @@
         </div>
         <div class="cam-top">
           <button class="icon-btn" data-back type="button" aria-label="Kembali">‹</button>
+        </div>
+        <div class="cam-labels">
           <span class="chip"><i></i>CAMERA</span>
           <span class="chip is-muted" data-cam-mic>MIC OFF</span>
           <button class="chip chip-room" data-room-open type="button" aria-label="Kode ruang dan QR">
