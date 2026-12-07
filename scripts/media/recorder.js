@@ -241,7 +241,13 @@
       lan.connected = state === "connected";
       if (state === "connected") {
         setPathLabel(activeView === "camera" ? "[data-cam-path]" : "[data-mic-path]", "LAN");
-        if (activeView === "mic") { setMicConnection("connected"); setMicRecordUi(true); setMicLog(""); }
+        if (activeView === "mic") {
+          clearTimeout(peerFallbackTimer);
+          if (connMode === "auto" && micPeer) stopMicPeer();
+          setMicConnection("connected");
+          setMicRecordUi(true);
+          setMicLog("");
+        }
         if (activeView === "camera") setCameraMicConnected(true);
       }
       if (state === "failed" || state === "closed") {
@@ -282,6 +288,7 @@
   const startMicLanDiscovery = () => {
     const bridge = lanBridge();
     if (!bridge) { setMicLog("Mode LAN hanya tersedia di APK."); return; }
+    setMicConnection("searching");
     setMicLog("Mencari kamera di Wi-Fi lokal…");
     try { settle(bridge.discover()); } catch (_) {}
   };
@@ -310,12 +317,25 @@
     resetLan();
   };
 
-  const scheduleLanFallback = () => {
-    clearTimeout(lan.fallbackTimer);
+  // Otomatis: utamakan LAN, lalu Internet bila LAN tidak tersedia.
+  let peerFallbackTimer = 0;
+  const schedulePeerFallback = () => {
+    clearTimeout(peerFallbackTimer);
     if (connMode !== "auto" || !lanBridge()) return;
-    lan.fallbackTimer = setTimeout(() => {
-      if (!micConnected) startMicLanDiscovery();
+    peerFallbackTimer = setTimeout(() => {
+      if (!lan.connected && !micConnected) void connectMicPeer();
     }, 8000);
+  };
+
+  const startMicConnection = () => {
+    if (connMode === "lan") {
+      startMicLanDiscovery();
+    } else if (connMode === "auto" && lanBridge()) {
+      startMicLanDiscovery();
+      schedulePeerFallback();
+    } else {
+      void connectMicPeer();
+    }
   };
 
   const handleCameraLan = async (message) => {
@@ -383,8 +403,8 @@
       setMicConnection("offline");
       setMicRecordUi(false, false);
       // Coba temukan ulang: IP/port kamera bisa berubah.
-      if (connMode === "lan" || connMode === "auto") {
-        setTimeout(() => { if (!lan.open && activeView === "mic") startMicLanDiscovery(); }, 2500);
+      if ((connMode === "lan" || connMode === "auto") && !micConnected) {
+        setTimeout(() => { if (!lan.open && activeView === "mic" && !micConnected) startMicLanDiscovery(); }, 2500);
       }
     }
     if (activeView === "camera") setCameraMicConnected(false);
@@ -407,8 +427,7 @@
         stopMicPeer();
         startMicLanDiscovery();
       } else {
-        if (!micPeer) { stopMicPeer(); void connectMicPeer(); }
-        if (connMode === "auto") scheduleLanFallback();
+        if (!micPeer) { stopMicPeer(); startMicConnection(); }
       }
     }
   };
@@ -774,6 +793,8 @@
       if (micCall !== call) return;
       micConnected = true;
       clearTimeout(lan.fallbackTimer);
+      clearTimeout(peerFallbackTimer);
+      if (connMode === "auto" && lan.open) stopLan();
       setMicConnection("connected");
       setMicLog("");
       refreshPath(call.peerConnection, "[data-mic-path]");
@@ -1184,12 +1205,7 @@
       };
       tick();
       updateMicUi("live");
-      if (connMode === "lan") {
-        startMicLanDiscovery();
-      } else {
-        void connectMicPeer();
-        if (connMode === "auto") scheduleLanFallback();
-      }
+      startMicConnection();
       maybeStartMicLanOffer();
     } catch (error) {
       if (request !== mic.request) return;
