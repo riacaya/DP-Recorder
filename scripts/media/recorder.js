@@ -989,9 +989,11 @@
         volume: Math.max(0, Math.min(200, Number(saved.volume) || 100)),
         echo: Math.max(0, Math.min(100, Number(saved.echoLevel ?? (saved.echo ? 40 : 0)))),
         reverb: Math.max(0, Math.min(100, Number(saved.reverbLevel ?? (saved.reverb ? 35 : 0)))),
+        agc: Boolean(saved.agc),
+        limiter: saved.limiter !== false,
       };
     } catch (_) {
-      return { volume: 100, echo: 0, reverb: 0 };
+      return { volume: 100, echo: 0, reverb: 0, agc: false, limiter: true };
     }
   };
   const savedFx = loadMicFx();
@@ -999,7 +1001,10 @@
     volume: savedFx.volume / 100,
     echo: savedFx.echo / 100,
     reverb: savedFx.reverb / 100,
+    agc: savedFx.agc,
+    limiter: savedFx.limiter,
     gain: null,
+    limiterNode: null,
     echoWet: null,
     reverbWet: null,
     delay: null,
@@ -1010,6 +1015,8 @@
         volume: Math.round(micFx.volume * 100),
         echoLevel: Math.round(micFx.echo * 100),
         reverbLevel: Math.round(micFx.reverb * 100),
+        agc: micFx.agc,
+        limiter: micFx.limiter,
       }));
     } catch (_) {}
   };
@@ -1059,6 +1066,29 @@
     saveMicFx();
   };
 
+  const setMicAgc = (enabled) => {
+    micFx.agc = Boolean(enabled);
+    $("[data-mic-agc]")?.setAttribute("aria-pressed", String(micFx.agc));
+    const track = mic.stream?.getAudioTracks?.()[0];
+    if (track?.applyConstraints) {
+      track.applyConstraints({ autoGainControl: micFx.agc }).catch(() => {});
+    }
+    saveMicFx();
+  };
+
+  const setMicLimiter = (enabled) => {
+    micFx.limiter = Boolean(enabled);
+    $("[data-mic-limiter]")?.setAttribute("aria-pressed", String(micFx.limiter));
+    if (micFx.limiterNode) {
+      micFx.limiterNode.ratio.value = micFx.limiter ? 16 : 1;
+      micFx.limiterNode.threshold.value = micFx.limiter ? -6 : 0;
+      micFx.limiterNode.knee.value = micFx.limiter ? 0 : 30;
+    }
+    saveMicFx();
+  };
+
+  $("[data-mic-agc]")?.addEventListener("click", () => setMicAgc(!micFx.agc));
+  $("[data-mic-limiter]")?.addEventListener("click", () => setMicLimiter(!micFx.limiter));
   $("[data-mic-volume]")?.addEventListener("input", (event) => setMicVolume(event.target.value));
   $("[data-mic-echo-level]")?.addEventListener("input", (event) => setMicEcho(event.target.value));
   $("[data-mic-reverb-level]")?.addEventListener("input", (event) => setMicReverb(event.target.value));
@@ -1099,6 +1129,7 @@
     mic.sendStream?.getTracks().forEach((track) => track.stop());
     mic.sendStream = null;
     micFx.gain = null;
+    micFx.limiterNode = null;
     micFx.echoWet = null;
     micFx.reverbWet = null;
     micFx.delay = null;
@@ -1122,7 +1153,9 @@
     updateMicUi("idle");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { autoGainControl: micFx.agc },
+      });
       if (request !== mic.request || activeView !== "mic") {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -1159,19 +1192,29 @@
       const reverbWet = ctx.createGain();
       reverbWet.gain.value = micFx.reverb * 0.5;
 
+      // Limiter menjaga penguatan besar tidak clipping.
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = micFx.limiter ? -6 : 0;
+      limiter.knee.value = micFx.limiter ? 0 : 30;
+      limiter.ratio.value = micFx.limiter ? 16 : 1;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.25;
+
       source.connect(gain);
-      gain.connect(analyser);
-      gain.connect(destination);
-      gain.connect(delay);
+      gain.connect(limiter);
+      limiter.connect(analyser);
+      limiter.connect(destination);
+      limiter.connect(delay);
       delay.connect(feedback);
       feedback.connect(delay);
       delay.connect(echoWet);
       echoWet.connect(destination);
-      gain.connect(reverb);
+      limiter.connect(reverb);
       reverb.connect(reverbWet);
       reverbWet.connect(destination);
 
       micFx.gain = gain;
+      micFx.limiterNode = limiter;
       micFx.echoWet = echoWet;
       micFx.reverbWet = reverbWet;
       micFx.delay = delay;
@@ -2351,4 +2394,6 @@
   setMicVolume(savedFx.volume);
   setMicEcho(savedFx.echo);
   setMicReverb(savedFx.reverb);
+  setMicAgc(savedFx.agc);
+  setMicLimiter(savedFx.limiter);
 })();
