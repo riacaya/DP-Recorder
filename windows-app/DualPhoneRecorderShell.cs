@@ -148,8 +148,10 @@ namespace DualPhoneRecorderShell
                         "app.local",
                         webRoot,
                         CoreWebView2HostResourceAccessKind.Allow);
-                    Program.Log("memuat web lokal: " + localWeb);
-                    core.Navigate("https://app.local/index.html");
+                    // Cache-bust agar update web lokal tidak tertahan cache profil WebView2.
+                    string ver = File.GetLastWriteTimeUtc(localWeb).Ticks.ToString();
+                    Program.Log("memuat web lokal: " + localWeb + " (v=" + ver + ")");
+                    core.Navigate("https://app.local/index.html?v=" + ver);
                 }
                 else
                 {
