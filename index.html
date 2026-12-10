@@ -283,7 +283,9 @@
     @media (min-width:900px){
       .recorder-shell{width:100%;max-width:none;border:0;border-radius:0;height:100dvh;margin:0}
       .role-list{flex-direction:row;max-width:760px;gap:18px}
-      .role-card{flex:1;padding:22px;min-height:168px;align-content:center}
+      .role-card{flex:1;padding:22px;min-height:168px;align-content:center;grid-template-columns:72px minmax(0,1fr);gap:18px}
+      .role-icon{width:72px;height:72px}
+      .role-icon svg{width:36px;height:36px}
     }
     @media (max-height:760px){
       .view-role{justify-content:flex-start;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
