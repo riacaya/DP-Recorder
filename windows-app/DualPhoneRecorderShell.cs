@@ -89,6 +89,9 @@ namespace DualPhoneRecorderShell
         private MdnsResponder _mdns;
         private MdnsDiscovery _discovery;
         private ClientWebSocket _client;
+        // Epoch koneksi: menambah tiap connect baru agar event close dari socket
+        // lama yang digantikan tidak mereset koneksi baru (penyebab putus-nyambung).
+        private int _clientEpoch = 0;
 
         /* Wi-Fi Direct native P2P (tanpa router); transport lokal tetap LAN + WebRTC. */
         private WiFiDirectAdvertisementPublisher _wifiDirectPublisher;
@@ -282,12 +285,14 @@ namespace DualPhoneRecorderShell
                 if (_client != null) { try { _client.Dispose(); } catch { } _client = null; }
                 var ws = new ClientWebSocket();
                 _client = ws;
+                int epoch = ++_clientEpoch;
                 var uri = new Uri("ws://" + host + ":" + port);
                 Task.Run(async delegate
                 {
                     try
                     {
                         await ws.ConnectAsync(uri, CancellationToken.None);
+                        if (epoch != _clientEpoch) return; // sudah digantikan connect lain
                         Post("dplan:open", "{\"role\":\"client\"}");
                         var buffer = new byte[16384];
                         while (ws.State == WebSocketState.Open)
@@ -295,11 +300,12 @@ namespace DualPhoneRecorderShell
                             var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
                             if (result.MessageType == WebSocketMessageType.Close) break;
                             string text = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                            if (epoch != _clientEpoch) break;
                             Post("dplan:message", JsonQuote(text));
                         }
                     }
                     catch (Exception ex) { Program.Log("client LAN: " + ex.Message); }
-                    finally { Post("dplan:close", "{\"role\":\"client\"}"); }
+                    finally { if (epoch == _clientEpoch) Post("dplan:close", "{\"role\":\"client\"}"); }
                 });
                 return true;
             }

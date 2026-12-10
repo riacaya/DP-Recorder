@@ -191,7 +191,11 @@
   /* ------------------------------------------------------------------ */
   const CONN_MODE_KEY = "dpr-conn-mode";
   const lanBridge = () => window.DPLan || null;
-  const lan = { pc: null, open: false, role: "", connected: false, fallbackTimer: 0, pendingIce: [], address: "", port: 8765 };
+  const lan = {
+    pc: null, open: false, role: "", connected: false, fallbackTimer: 0,
+    pendingIce: [], address: "", port: 8765,
+    lastSeen: 0, connecting: 0, offerAt: 0, degradedAt: 0,
+  };
   let connMode = "auto";
   try {
     const saved = localStorage.getItem(CONN_MODE_KEY);
@@ -241,6 +245,56 @@
     try { settle(lanBridge()?.stopWifiDirect?.()); } catch (_) {}
   };
 
+  /* Keepalive jalur LAN/P2P (mengikuti pola Ria-Karaoke).
+     Wi-Fi Direct & jaringan seluler mematikan socket idle diam-diam;
+     tanpa ping, koneksi terlihat hidup padahal sudah mati. */
+  let lanPingTimer = 0;
+  let micReconnectTimer = 0;
+  const stopLanPing = () => { clearInterval(lanPingTimer); lanPingTimer = 0; };
+
+  const handleLanSilence = () => {
+    if (!lan.open) return;
+    if (lan.role === "client") {
+      if (micConnected) return; // jalur PeerJS sedang dipakai — jangan ganggu
+      // Mic: tutup WS agar dplan:close menjalankan deteksi + sambung ulang.
+      lan.connecting = 0;
+      stopLanPing();
+      try { settle(lanBridge()?.stop?.()); } catch (_) {}
+    } else {
+      // Kamera: WS server tetap jalan; cukup reset peer, mic yang menyambung ulang.
+      resetLan();
+      lan.lastSeen = Date.now();
+      if (activeView === "camera") setCameraMicConnected(false);
+    }
+  };
+
+  const startLanPing = () => {
+    if (lanPingTimer) return;
+    lan.lastSeen = Date.now();
+    lan.degradedAt = 0;
+    lanPingTimer = setInterval(() => {
+      if (!lan.open) { stopLanPing(); return; }
+      lanSend({ type: "ping", t: Date.now() });
+      const now = Date.now();
+      // WS mati diam-diam (tidak ada jawaban sama sekali).
+      if (lan.lastSeen && now - lan.lastSeen > 25000) { handleLanSilence(); return; }
+      // WebRTC terputus terlalu lama (biasanya karena hemat daya Wi-Fi Direct).
+      const pcState = lan.pc?.connectionState || "";
+      if (pcState === "disconnected") {
+        if (!lan.degradedAt) lan.degradedAt = now;
+        else if (now - lan.degradedAt > 15000) { handleLanSilence(); return; }
+      } else {
+        lan.degradedAt = 0;
+      }
+      // Mic: offer terkirim tapi jawaban kamera tak kunjung datang → kirim ulang.
+      if (lan.role === "client" && lan.pc && !lan.pc.remoteDescription &&
+          lan.offerAt && now - lan.offerAt > 10000) {
+        resetLan();
+        maybeStartMicLanOffer();
+      }
+    }, 10000);
+  };
+
   const lanSend = (message) => {
     const bridge = lanBridge();
     if (!bridge) return false;
@@ -259,6 +313,7 @@
       if (event.candidate) lanSend({ type: "ice", candidate: event.candidate.toJSON?.() || event.candidate });
     };
     pc.onconnectionstatechange = () => {
+      if (pc !== lan.pc) return; // pc lama sudah diganti — jangan ganggu status
       const state = pc.connectionState;
       lan.connected = state === "connected";
       if (state === "connected") {
@@ -273,8 +328,23 @@
         if (activeView === "camera") setCameraMicConnected(true);
       }
       if (state === "failed" || state === "closed") {
-        if (activeView === "mic") { setMicConnection("offline"); setMicRecordUi(false, false); }
-        if (activeView === "camera") setCameraMicConnected(false);
+        if (activeView === "mic") {
+          setMicConnection("offline");
+          setMicRecordUi(false, false);
+          // Pulihkan otomatis: tutup WS → dplan:close → deteksi ulang → offer baru.
+          if (lan.open && !micConnected && !micReconnectTimer && connMode !== "internet") {
+            clearTimeout(micReconnectTimer);
+            micReconnectTimer = setTimeout(() => {
+              micReconnectTimer = 0;
+              if (lan.connected || !lan.open || activeView !== "mic" || micConnected) return;
+              try { settle(lanBridge()?.stop?.()); } catch (_) {}
+            }, 2000);
+          }
+        }
+        if (activeView === "camera") {
+          setCameraMicConnected(false);
+          resetLan(); // server tetap jalan; mic akan mengirim offer baru
+        }
       }
     };
     return pc;
@@ -290,6 +360,7 @@
   const startMicLanOffer = async () => {
     if (!mic.stream) return;
     resetLan();
+    lan.offerAt = Date.now();
     const pc = wireLanPc(new RTCPeerConnection({ iceServers: [] }));
     lan.pc = pc;
     const stream = mic.sendStream || mic.stream;
@@ -319,6 +390,7 @@
   // ke IP grupnya (tanpa router, tanpa scan QR).
   const startMicP2p = () => {
     if (lan.open || micConnected) return;
+    if (lan.connecting && Date.now() - lan.connecting < 15000) return; // sedang menyambung
     if (!wifiDirectAvailable()) {
       setMicLog("Mode Wi-Fi Direct butuh shell native terbaru (APK/Windows).");
       return;
@@ -360,7 +432,11 @@
 
   const stopLan = () => {
     clearTimeout(p2pRetryTimer);
+    clearTimeout(micReconnectTimer);
+    micReconnectTimer = 0;
+    stopLanPing();
     stopWifiDirectNative();
+    lan.connecting = 0;
     try { settle(lanBridge()?.stop?.()); } catch (_) {}
     lan.open = false;
     lan.address = "";
@@ -393,6 +469,8 @@
   };
 
   const handleCameraLan = async (message) => {
+    if (message.type === "ping") { lanSend({ type: "pong", t: message.t || Date.now() }); return; }
+    if (message.type === "pong") return; // lastSeen sudah diperbarui di listener
     if (message.type === "offer") {
       // Kandidat ICE yang tiba sebelum offer tetap dipakai.
       const earlyIce = lan.pendingIce.splice(0);
@@ -421,9 +499,11 @@
   };
 
   const handleMicLan = async (message) => {
+    if (message.type === "ping") { lanSend({ type: "pong", t: message.t || Date.now() }); return; }
+    if (message.type === "pong") return; // lastSeen sudah diperbarui di listener
     if (message.type === "answer") {
       if (!lan.pc) return;
-      await lan.pc.setRemoteDescription(message.sdp);
+      try { await lan.pc.setRemoteDescription(message.sdp); } catch (_) { return; } // jawaban basi
       await drainIce(lan.pc);
     } else if (message.type === "ice") {
       if (lan.pc?.remoteDescription) { try { await lan.pc.addIceCandidate(message.candidate); } catch (_) {} }
@@ -437,6 +517,8 @@
     const role = event.detail?.role || "";
     lan.open = true;
     lan.role = role;
+    lan.connecting = 0;
+    startLanPing();
     if (activeView === "camera" && role === "server") {
       setCameraLog("");
       broadcastRecordState();
@@ -447,10 +529,15 @@
   window.addEventListener("dplan:message", (event) => {
     let message = null;
     try { message = typeof event.detail === "string" ? JSON.parse(event.detail) : event.detail; } catch (_) { return; }
+    lan.lastSeen = Date.now(); // pesan apa pun = bukti koneksi masih hidup
     if (activeView === "camera") void handleCameraLan(message);
     else if (activeView === "mic") void handleMicLan(message);
   });
   window.addEventListener("dplan:close", () => {
+    stopLanPing();
+    lan.connecting = 0;
+    clearTimeout(micReconnectTimer);
+    micReconnectTimer = 0;
     lan.open = false;
     resetLan();
     if (activeView === "mic") {
@@ -480,7 +567,9 @@
       renderRoomUi();
       setCameraLog(`Wi-Fi Direct siap: ${lan.address}:${lan.port} — tunjukkan QR ke HP mic.`);
     } else if (role === "mic" && activeView === "mic") {
-      if (lan.open) return;
+      // Cegah sambungan dobel (event ready bisa datang saat WS masih menyambung).
+      if (lan.open || (lan.connecting && Date.now() - lan.connecting < 15000)) return;
+      lan.connecting = Date.now();
       setMicConnection("searching");
       setMicLog(`Wi-Fi Direct: menyambung ke ${ip}:8765…`);
       try { settle(lanBridge()?.connect(ip, Number(detail.port) || 8765)); } catch (_) {}
@@ -494,6 +583,7 @@
     if (activeView === "camera") {
       setCameraLog(`Wi-Fi Direct gagal: ${reason}. Coba mode Otomatis/Internet.`);
     } else if (activeView === "mic" && !lan.open && !micConnected) {
+      lan.connecting = 0;
       setMicLog(`Wi-Fi Direct gagal (${reason}); mencari lagi…`);
       clearTimeout(p2pRetryTimer);
       p2pRetryTimer = setTimeout(() => {
@@ -557,6 +647,9 @@
     const host = $("[data-lan-host]")?.value.trim() || "";
     if (!bridge) { setMicLog("Mode LAN hanya tersedia di APK."); return; }
     if (!host) { setMicLog("Masukkan IP kamera LAN."); return; }
+    if (lan.open) { setMicLog("Sudah tersambung ke kamera."); return; }
+    if (lan.connecting && Date.now() - lan.connecting < 15000) return;
+    lan.connecting = Date.now();
     try { settle(bridge.connect(host, 8765)); } catch (_) {}
     setMicLog(`Menyambung ke ${host}:8765…`);
   });
