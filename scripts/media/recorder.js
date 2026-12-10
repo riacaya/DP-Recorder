@@ -2181,7 +2181,7 @@
     button.addEventListener("click", () => openSheet($(`[data-panel="${button.dataset.panelOpen}"]`)));
   });
   $$("[data-settings-back]").forEach((button) => {
-    button.addEventListener("click", () => { renderMenuMeta(); openSheet(settingsSheet); });
+    button.addEventListener("click", closeSheet);
   });
   $$("[data-menu-guide]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -2377,7 +2377,7 @@
     button.addEventListener("click", () => setMicSheet(true, $(`[data-panel="${button.dataset.panelOpen}"]`)));
   });
   $$("[data-mic-back]").forEach((button) => {
-    button.addEventListener("click", () => { renderMenuMeta(); setMicSheet(true); });
+    button.addEventListener("click", () => setMicSheet(false));
   });
   $("[data-mic-status-open]")?.addEventListener("click", () => { connPrev = { bytes: 0, time: 0 }; setMicSheet(true, micStatusSheet); void refreshConnectionDetails(); });
   $("[data-mic-status-close]")?.addEventListener("click", () => setMicSheet(false));
