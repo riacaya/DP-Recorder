@@ -283,7 +283,8 @@
     @keyframes orb-pulse{0%{transform:scale(.96);opacity:.8}70%{transform:scale(1.12);opacity:0}100%{transform:scale(1.12);opacity:0}}
 
     @media (min-width:900px){
-      .recorder-shell{border:1px solid var(--line);border-radius:16px;height:min(880px,calc(100dvh - 40px));margin:20px 0}
+      .recorder-shell{max-width:none;border:0;border-radius:0;height:100dvh;margin:0}
+      .role-list{max-width:520px}
       .role-card{padding:19px}
     }
     @media (max-height:760px){
