@@ -2125,6 +2125,25 @@
   });
 
   /* Sheet (pengaturan & ruangan). */
+  /* Menu pintasan per kelompok pengaturan (pola Ria-Karaoke):
+     daftar berikon di menu utama, tiap item membuka panel sejenis. */
+  const connModeLabel = (mode) =>
+    mode === "p2p" ? "Wi-Fi Direct" : mode === "lan" ? "LAN" : mode === "auto" ? "Otomatis" : "Internet";
+  const renderMenuMeta = () => {
+    const set = (key, text) => {
+      const el = $(`[data-menu-meta="${key}"]`);
+      if (el) el.textContent = text;
+    };
+    const s = camera.settings;
+    set("cam-conn", connModeLabel(connMode));
+    set("cam-video", `${s.resolution} · ${s.fps} fps · ${s.ratio === "full" ? "Full" : s.ratio}`);
+    set("cam-audio", `${s.audioSource === "local" ? "Mic HP ini" : "Mic lawan"} · ${s.bitrate}k · ${s.offset} ms`);
+    set("cam-record", `${String(s.format).toUpperCase()}${s.watermark ? " · Watermark" : ""}`);
+    set("cam-display", s.theme === "dark" ? "Dark" : "Senja");
+    set("mic-conn", connModeLabel(connMode));
+    set("mic-fx", mic.muted ? "Bisu" : `${Math.round(micFx.volume * 100)}%`);
+  };
+  const camSettingPanels = $$('[data-panel="conn"],[data-panel="video"],[data-panel="audio"],[data-panel="record"],[data-panel="display"]');
   const settingsSheet = $("[data-sheet]");
   const roomSheet = $("[data-room-sheet]");
   const statusSheet = $("[data-status-sheet]");
@@ -2134,7 +2153,7 @@
   const openSheet = (target) => {
     if (!target) return;
     // Hanya satu panel kamera terbuka pada satu waktu.
-    [settingsSheet, roomSheet, statusSheet, recordingsSheet].forEach((sheet) => {
+    [settingsSheet, roomSheet, statusSheet, recordingsSheet, ...camSettingPanels].forEach((sheet) => {
       if (!sheet || sheet === target) return;
       sheet.classList.remove("is-open");
       sheet.inert = true;
@@ -2155,8 +2174,22 @@
     target.inert = true;
     target.setAttribute("aria-hidden", "true");
   };
-  $("[data-settings]").addEventListener("click", () => openSheet(settingsSheet));
+  $("[data-settings]").addEventListener("click", () => { renderMenuMeta(); openSheet(settingsSheet); });
   $("[data-sheet-close]").addEventListener("click", closeSheet);
+  // Pintasan menu kamera → panel kelompok pengaturan.
+  $$("[data-sheet] [data-panel-open]").forEach((button) => {
+    button.addEventListener("click", () => openSheet($(`[data-panel="${button.dataset.panelOpen}"]`)));
+  });
+  $$("[data-settings-back]").forEach((button) => {
+    button.addEventListener("click", () => { renderMenuMeta(); openSheet(settingsSheet); });
+  });
+  $$("[data-menu-guide]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.closest('[data-view="mic"]')) setMicSheet(false);
+      else closeSheet();
+      setGuide(true);
+    });
+  });
   $("[data-room-open]")?.addEventListener("click", () => { renderRoomUi(); openSheet(roomSheet); });
   $("[data-room-close]")?.addEventListener("click", closeSheet);
   $("[data-status-open]")?.addEventListener("click", () => {
@@ -2327,8 +2360,9 @@
   const micSheet = $("[data-mic-sheet]");
   const micStatusSheet = $("[data-mic-status-sheet]");
   const micSheetBackdrop = $("[data-mic-sheet-backdrop]");
+  const micSettingPanels = $$('[data-panel="mconn"],[data-panel="mfx"]');
   const setMicSheet = (open, target = micSheet) => {
-    [micSheet, micStatusSheet].forEach((sheet) => {
+    [micSheet, micStatusSheet, ...micSettingPanels].forEach((sheet) => {
       if (!sheet) return;
       const show = open && sheet === target;
       sheet.classList.toggle("is-open", show);
@@ -2337,7 +2371,14 @@
     });
     micSheetBackdrop?.classList.toggle("is-open", open);
   };
-  $("[data-mic-settings]")?.addEventListener("click", () => setMicSheet(true));
+  $("[data-mic-settings]")?.addEventListener("click", () => { renderMenuMeta(); setMicSheet(true); });
+  // Pintasan menu mic → panel kelompok pengaturan.
+  $$("[data-mic-sheet] [data-panel-open]").forEach((button) => {
+    button.addEventListener("click", () => setMicSheet(true, $(`[data-panel="${button.dataset.panelOpen}"]`)));
+  });
+  $$("[data-mic-back]").forEach((button) => {
+    button.addEventListener("click", () => { renderMenuMeta(); setMicSheet(true); });
+  });
   $("[data-mic-status-open]")?.addEventListener("click", () => { connPrev = { bytes: 0, time: 0 }; setMicSheet(true, micStatusSheet); void refreshConnectionDetails(); });
   $("[data-mic-status-close]")?.addEventListener("click", () => setMicSheet(false));
   $("[data-mic-sheet-close]")?.addEventListener("click", () => setMicSheet(false));
@@ -2434,8 +2475,15 @@
   };
 
   if (scanButton) {
-    if ("BarcodeDetector" in window || window.jsQR) scanButton.addEventListener("click", () => void startScan());
-    else scanButton.hidden = true;
+    if ("BarcodeDetector" in window || window.jsQR) {
+      scanButton.addEventListener("click", () => void startScan());
+      // Pintasan Scan QR di menu pengaturan mic.
+      $("[data-menu-scan]")?.addEventListener("click", () => { setMicSheet(false); void startScan(); });
+    } else {
+      scanButton.hidden = true;
+      const scanMenuItem = $("[data-menu-scan]");
+      if (scanMenuItem) scanMenuItem.hidden = true;
+    }
   }
   $("[data-scan-close]")?.addEventListener("click", stopScan);
 
@@ -2457,6 +2505,7 @@
         void startCamera();
       }
       renderCameraMeta();
+      renderMenuMeta();
     });
   });
 
@@ -2469,6 +2518,7 @@
     button.classList.toggle("is-active", button.dataset.value === camera.settings.ratio);
   });
   try { applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "senja"); } catch (_) { applyTheme("senja"); }
+  renderMenuMeta();
   window.addEventListener("resize", updateGuide);
   window.addEventListener("orientationchange", updateGuide);
   window.screen?.orientation?.addEventListener?.("change", updateGuide);

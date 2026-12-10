@@ -159,9 +159,9 @@
     @keyframes cam-flash{0%{opacity:.85}100%{opacity:0}}
     .cam-bar{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:34px;padding:16px 16px calc(18px + env(safe-area-inset-bottom));background:transparent}
     .cam-btn{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:58px;color:#dbe9f5;font-size:10.5px;letter-spacing:.06em}
-    .cam-btn .cam-btn-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06)}
+    .cam-btn .cam-btn-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:transparent}
     .cam-btn svg{width:23px;height:23px;fill:currentColor}
-    .cam-btn:active .cam-btn-icon{background:rgba(255,255,255,.16)}
+    .cam-btn:active .cam-btn-icon{background:rgba(255,255,255,.12)}
     .rec-btn{display:grid;place-items:center;width:74px;height:74px;border-radius:50%;border:3px solid rgba(255,255,255,.9);background:transparent;transition:transform .16s ease}
     .rec-btn span{width:54px;height:54px;border-radius:50%;background:var(--danger);transition:border-radius .16s ease,transform .16s ease,background .16s ease}
     .rec-btn.is-recording span{border-radius:10px;transform:scale(.72);background:#ff2d42}
@@ -208,6 +208,19 @@
     .switch[aria-pressed="true"]{background:var(--accent)}
     .switch[aria-pressed="true"]::after{transform:translateX(19px)}
     .gps-status{font:11px ui-monospace,Consolas,monospace;color:var(--muted);text-align:right;max-width:150px}
+
+    /* Menu pintasan pengaturan: ikon + label + nilai ringkas (pola Ria-Karaoke). */
+    .menu-list{display:flex;flex-direction:column;gap:3px;padding:2px 0 10px}
+    .menu-item{display:flex;align-items:center;gap:11px;width:100%;padding:10px;border:1px solid transparent;background:transparent;color:var(--ink);font-size:13.5px;font-weight:650;text-align:left;cursor:pointer;border-radius:0;transition:background .14s ease,border-color .14s ease}
+    .menu-item:hover,.menu-item:focus-visible{background:rgba(255,255,255,.05);border-color:var(--line)}
+    .menu-item[hidden]{display:none}
+    .menu-ico{display:flex;align-items:center;justify-content:center;width:34px;height:34px;min-width:34px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+    .menu-ico svg{width:17px;height:17px;fill:var(--accent)}
+    .menu-item-label{flex:1;min-width:0}
+    .menu-meta{font:11px ui-monospace,Consolas,monospace;color:var(--muted);text-align:right;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .menu-go{color:var(--muted);font-size:15px;line-height:1}
+    .menu-divider{height:1px;background:var(--line);margin:7px 2px}
+    .sheet-head-nav h2{flex:1;margin-left:2px}
 
     /* Panel QR tampil di tengah layar */
     .room-sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(320px,calc(100vw - 36px));max-height:calc(100% - 32px);overflow:auto;border-radius:24px;box-shadow:0 24px 70px #000d;opacity:0;transform:translate(-50%,-46%) scale(.96);transition:transform .22s ease,opacity .22s ease,visibility 0s .22s}
@@ -345,18 +358,6 @@
         </a>
       </div>
       <p class="role-credit">By<br><strong>RiaCaya</strong></p>
-
-      <div class="sheet-backdrop" data-guide-backdrop></div>
-      <div class="sheet settings-panel guide-sheet" data-guide-sheet inert aria-hidden="true">
-        <div class="sheet-head">
-          <h2>
-            <svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg>
-            Panduan
-          </h2>
-          <button class="sheet-close" data-guide-close type="button" aria-label="Tutup">×</button>
-        </div>
-        <iframe class="guide-frame" data-guide-frame src="panduan.html" title="Panduan Dual Phone Recorder"></iframe>
-      </div>
     </section>
 
     <!-- ========== Halaman Mic ========== -->
@@ -425,6 +426,44 @@
           </h2>
           <button class="sheet-close" data-mic-sheet-close type="button" aria-label="Tutup">×</button>
         </div>
+        <div class="menu-list">
+          <button class="menu-item" data-panel-open="mconn" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l3.1-3.9a6.6 6.6 0 0 0-6.2 0L12 20.5ZM5.6 13.4l1.9 2.4a7.7 7.7 0 0 1 9 0l1.9-2.4a10.6 10.6 0 0 0-12.8 0ZM1.7 8.6l1.9 2.4a13.4 13.4 0 0 1 16.8 0l1.9-2.4a16.3 16.3 0 0 0-20.6 0Z"/></svg></span>
+            <span class="menu-item-label">Koneksi</span>
+            <span class="menu-meta" data-menu-meta="mic-conn">Otomatis</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-panel-open="mfx" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5 7.8a7.8 7.8 0 0 0 0-15.6v2.1a5.7 5.7 0 0 1 0 11.4v2.1Z"/></svg></span>
+            <span class="menu-item-label">Volume &amp; Efek</span>
+            <span class="menu-meta" data-menu-meta="mic-fx">100%</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <div class="menu-divider"></div>
+          <button class="menu-item" data-menu-scan type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h3v3h-3v-3Zm5 0h3v3h-3v-3Zm-5 5h3v3h-3v-3Zm5 0h3v3h-3v-3Z"/></svg></span>
+            <span class="menu-item-label">Scan QR</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-mic-status-open type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg></span>
+            <span class="menu-item-label">Cek Status</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-menu-guide type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg></span>
+            <span class="menu-item-label">Panduan</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <p class="sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
+      </div>
+      <!-- Panel pengaturan mic per kelompok (dibuka dari menu pintasan). -->
+      <div class="sheet settings-panel" data-panel="mconn" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-mic-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l3.1-3.9a6.6 6.6 0 0 0-6.2 0L12 20.5ZM5.6 13.4l1.9 2.4a7.7 7.7 0 0 1 9 0l1.9-2.4a10.6 10.6 0 0 0-12.8 0ZM1.7 8.6l1.9 2.4a13.4 13.4 0 0 1 16.8 0l1.9-2.4a16.3 16.3 0 0 0-20.6 0Z"/></svg>Koneksi</h2>
+        </div>
         <div class="seg-row">
           <span class="seg-label">Mode koneksi</span>
           <div class="seg" data-conn-mode>
@@ -457,6 +496,13 @@
               Hubungkan
             </button>
           </div>
+        </div>
+        <p class="sheet-note">Kode PeerJS untuk mode Internet; Host LAN untuk mode LAN. Mode Wi-Fi Direct tersambung otomatis tanpa kode.</p>
+      </div>
+      <div class="sheet settings-panel" data-panel="mfx" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-mic-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5 7.8a7.8 7.8 0 0 0 0-15.6v2.1a5.7 5.7 0 0 1 0 11.4v2.1Z"/></svg>Volume &amp; Efek</h2>
         </div>
         <div class="seg-row">
           <span class="seg-label">Bisukan mikrofon</span>
@@ -491,11 +537,7 @@
             <output data-mic-reverb-value>0%</output>
           </div>
         </div>
-        <button class="panel-action" data-mic-status-open type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
-          Cek Status
-        </button>
-        <p class="sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
+        <p class="sheet-note">AGC menstabilkan volume otomatis; Limiter mencegah suara keras pecah (clipping).</p>
       </div>
       <div class="sheet room-sheet status-sheet" data-mic-status-sheet inert aria-hidden="true">
         <div class="sheet-head">
@@ -602,6 +644,62 @@
           </h2>
           <button class="sheet-close" data-sheet-close type="button" aria-label="Tutup">×</button>
         </div>
+        <div class="menu-list">
+          <button class="menu-item" data-panel-open="conn" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l3.1-3.9a6.6 6.6 0 0 0-6.2 0L12 20.5ZM5.6 13.4l1.9 2.4a7.7 7.7 0 0 1 9 0l1.9-2.4a10.6 10.6 0 0 0-12.8 0ZM1.7 8.6l1.9 2.4a13.4 13.4 0 0 1 16.8 0l1.9-2.4a16.3 16.3 0 0 0-20.6 0Z"/></svg></span>
+            <span class="menu-item-label">Koneksi</span>
+            <span class="menu-meta" data-menu-meta="cam-conn">Otomatis</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-panel-open="video" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm14 3.5l4.4-2.4a.8.8 0 0 1 1.2.7v8.4a.8.8 0 0 1-1.2.7L17 14.5v-5Z"/></svg></span>
+            <span class="menu-item-label">Video</span>
+            <span class="menu-meta" data-menu-meta="cam-video">1080p · 30 fps</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-panel-open="audio" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg></span>
+            <span class="menu-item-label">Audio</span>
+            <span class="menu-meta" data-menu-meta="cam-audio">Mic lawan · 128k</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-panel-open="record" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/></svg></span>
+            <span class="menu-item-label">Rekaman</span>
+            <span class="menu-meta" data-menu-meta="cam-record">WebM</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-panel-open="display" type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.3A4.9 4.9 0 0 0 21 9.3C20.6 5.8 16.7 3 12 3Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg></span>
+            <span class="menu-item-label">Tampilan</span>
+            <span class="menu-meta" data-menu-meta="cam-display">Senja</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <div class="menu-divider"></div>
+          <button class="menu-item" data-status-open type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg></span>
+            <span class="menu-item-label">Cek Status</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-recordings-open type="button" hidden>
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2Z"/></svg></span>
+            <span class="menu-item-label">Rekaman Lokal</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+          <button class="menu-item" data-menu-guide type="button">
+            <span class="menu-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg></span>
+            <span class="menu-item-label">Panduan</span>
+            <span class="menu-go" aria-hidden="true">›</span>
+          </button>
+        </div>
+        <p class="sheet-note sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
+      </div>
+      <!-- Panel pengaturan kamera per kelompok (dibuka dari menu pintasan). -->
+      <div class="sheet settings-panel" data-panel="conn" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-settings-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5l3.1-3.9a6.6 6.6 0 0 0-6.2 0L12 20.5ZM5.6 13.4l1.9 2.4a7.7 7.7 0 0 1 9 0l1.9-2.4a10.6 10.6 0 0 0-12.8 0ZM1.7 8.6l1.9 2.4a13.4 13.4 0 0 1 16.8 0l1.9-2.4a16.3 16.3 0 0 0-20.6 0Z"/></svg>Koneksi</h2>
+        </div>
         <div class="seg-row">
           <span class="seg-label">Mode koneksi</span>
           <div class="seg" data-conn-mode>
@@ -611,12 +709,12 @@
             <button data-value="p2p" type="button">Wi-Fi Direct</button>
           </div>
         </div>
-        <div class="seg-row">
-          <span class="seg-label">Sumber audio</span>
-          <div class="seg" data-group="audioSource">
-            <button data-value="remote" class="is-active" type="button">Mic lawan</button>
-            <button data-value="local" type="button">Mic HP ini</button>
-          </div>
+        <p class="sheet-note">Otomatis memilih jalur tercepat. LAN dan Wi-Fi Direct hanya tersedia di APK/Windows shell.</p>
+      </div>
+      <div class="sheet settings-panel" data-panel="video" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-settings-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm14 3.5l4.4-2.4a.8.8 0 0 1 1.2.7v8.4a.8.8 0 0 1-1.2.7L17 14.5v-5Z"/></svg>Video</h2>
         </div>
         <div class="seg-row">
           <span class="seg-label">Resolusi</span>
@@ -635,10 +733,26 @@
           </div>
         </div>
         <div class="seg-row">
-          <span class="seg-label">Format</span>
-          <div class="seg" data-group="format">
-            <button data-value="webm" class="is-active" type="button">WebM</button>
-            <button data-value="mp4" type="button">MP4</button>
+          <span class="seg-label">Rasio</span>
+          <div class="seg" data-group="ratio">
+            <button data-value="full" class="is-active" type="button" title="Fullscreen">Full</button>
+            <button data-value="9:16" type="button">9:16</button>
+            <button data-value="3:4" type="button">3:4</button>
+            <button data-value="1:1" type="button">1:1</button>
+          </div>
+        </div>
+        <p class="sheet-note">Resolusi dan frame rate berlaku untuk rekaman baru; rasio mengatur komposisi preview.</p>
+      </div>
+      <div class="sheet settings-panel" data-panel="audio" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-settings-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2Z"/></svg>Audio</h2>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Sumber audio</span>
+          <div class="seg" data-group="audioSource">
+            <button data-value="remote" class="is-active" type="button">Mic lawan</button>
+            <button data-value="local" type="button">Mic HP ini</button>
           </div>
         </div>
         <div class="seg-row">
@@ -650,26 +764,24 @@
           </div>
         </div>
         <div class="seg-row">
-          <span class="seg-label">Theme</span>
-          <div class="seg" data-group="theme">
-            <button data-value="dark" type="button">Dark</button>
-            <button data-value="senja" class="is-active" type="button">Senja</button>
-          </div>
-        </div>
-        <div class="seg-row">
           <span class="seg-label">Offset audio</span>
           <div class="offset-control">
             <input type="range" min="0" max="400" step="10" value="0" data-offset aria-label="Offset audio">
             <output data-offset-value>0 ms</output>
           </div>
         </div>
+        <p class="sheet-note">Offset audio menunda audio agar sinkron dengan video; naikkan bila suara lebih dulu sampai.</p>
+      </div>
+      <div class="sheet settings-panel" data-panel="record" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-settings-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z"/></svg>Rekaman</h2>
+        </div>
         <div class="seg-row">
-          <span class="seg-label">Rasio</span>
-          <div class="seg" data-group="ratio">
-            <button data-value="full" class="is-active" type="button" title="Fullscreen">Full</button>
-            <button data-value="9:16" type="button">9:16</button>
-            <button data-value="3:4" type="button">3:4</button>
-            <button data-value="1:1" type="button">1:1</button>
+          <span class="seg-label">Format</span>
+          <div class="seg" data-group="format">
+            <button data-value="webm" class="is-active" type="button">WebM</button>
+            <button data-value="mp4" type="button">MP4</button>
           </div>
         </div>
         <div class="seg-row">
@@ -680,15 +792,21 @@
           <span class="seg-label">GPS</span>
           <strong class="gps-status" data-gps-status>Nonaktif</strong>
         </div>
-        <button class="panel-action" data-status-open type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4a5 5 0 0 0 0-10Z"/></svg>
-          Cek Status
-        </button>
-        <button class="panel-action" data-recordings-open type="button" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2Z"/></svg>
-          Rekaman Lokal
-        </button>
-        <p class="sheet-note sheet-contact">RiaCaya<br>Telp: +6282338013610<br>Email: riacaya99@gmail.com</p>
+        <p class="sheet-note">Watermark menyematkan waktu &amp; koordinat GPS ke dalam video bila lokasi diizinkan.</p>
+      </div>
+      <div class="sheet settings-panel" data-panel="display" inert aria-hidden="true">
+        <div class="sheet-head sheet-head-nav">
+          <button class="sheet-close" data-settings-back type="button" aria-label="Kembali">‹</button>
+          <h2><svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.3A4.9 4.9 0 0 0 21 9.3C20.6 5.8 16.7 3 12 3Zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3Z"/></svg>Tampilan</h2>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">Theme</span>
+          <div class="seg" data-group="theme">
+            <button data-value="dark" type="button">Dark</button>
+            <button data-value="senja" class="is-active" type="button">Senja</button>
+          </div>
+        </div>
+        <p class="sheet-note">Pilih warna tampilan aplikasi di kedua perangkat.</p>
       </div>
       <div class="sheet room-sheet" data-room-sheet inert aria-hidden="true">
         <div class="sheet-head">
@@ -735,6 +853,19 @@
         <div class="recordings-list" data-recordings-list></div>
       </div>
     </section>
+
+    <!-- Panduan dibuka dari role/kamera/mic: ditaruh di root agar selalu tampil. -->
+    <div class="sheet-backdrop" data-guide-backdrop></div>
+    <div class="sheet settings-panel guide-sheet" data-guide-sheet inert aria-hidden="true">
+      <div class="sheet-head">
+        <h2>
+          <svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18h2v-2h-2v2Zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4Z"/></svg>
+          Panduan
+        </h2>
+        <button class="sheet-close" data-guide-close type="button" aria-label="Tutup">×</button>
+      </div>
+      <iframe class="guide-frame" data-guide-frame src="panduan.html" title="Panduan Dual Phone Recorder"></iframe>
+    </div>
   </div>
 
   <script src="scripts/vendor/peerjs-adapter.js"></script>
