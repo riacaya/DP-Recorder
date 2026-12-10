@@ -280,15 +280,6 @@
     @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
     @keyframes orb-pulse{0%{transform:scale(.96);opacity:.8}70%{transform:scale(1.12);opacity:0}100%{transform:scale(1.12);opacity:0}}
 
-    @media (min-width:900px){
-      .recorder-shell{width:100%;max-width:none;border:0;border-radius:0;height:100dvh;margin:0}
-      .role-list{flex-direction:row;max-width:760px;gap:18px}
-      .role-card{flex:1;min-height:220px;padding:28px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
-      .role-icon{width:88px;height:88px}
-      .role-icon svg{width:44px;height:44px}
-      .role-text strong{font-size:16px}
-      .role-text small{font-size:13px;margin-top:6px}
-    }
     @media (max-height:760px){
       .view-role{justify-content:flex-start;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom))}
       .view-role > .brand{margin-top:auto}
@@ -318,6 +309,15 @@
       .role-icon{width:40px;height:40px}
       .role-icon svg{width:21px;height:21px}
       .role-foot{display:none}
+    }
+    @media (min-width:900px){
+      .recorder-shell{width:100%;max-width:none;border:0;border-radius:0;height:100dvh;margin:0}
+      .role-list{flex-direction:row;max-width:760px;gap:18px}
+      .role-card{flex:1;min-height:220px;padding:28px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+      .role-icon{width:88px;height:88px}
+      .role-icon svg{width:44px;height:44px}
+      .role-text strong{font-size:16px}
+      .role-text small{font-size:13px;margin-top:6px}
     }
   </style>
 </head>
