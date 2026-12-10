@@ -393,10 +393,14 @@ class MainActivity : Activity() {
     }
 
     private fun requestMissingPermissions() {
-        val required = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+        var required = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
             REQUIRED + Manifest.permission.WRITE_EXTERNAL_STORAGE
         } else {
             REQUIRED
+        }
+        // Wi-Fi Direct (mode P2P tanpa router): NEARBY_WIFI_DEVICES di Android 13+.
+        if (Build.VERSION.SDK_INT >= 33) {
+            required = required + Manifest.permission.NEARBY_WIFI_DEVICES
         }
         val missing = required.filter {
             checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED

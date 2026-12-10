@@ -47,6 +47,37 @@ $Rsp.Add("/r:System.dll")
 $Rsp.Add("/r:System.Core.dll")
 $Rsp.Add("/r:System.Drawing.dll")
 $Rsp.Add("/r:System.Windows.Forms.dll")
+
+# Wi-Fi Direct = Windows Runtime API; perlu Windows SDK metadata + WinRT bridge.
+$FrameworkDir = Split-Path -Parent $Csc
+$Rsp.Add('/r:"' + (Join-Path $FrameworkDir "System.Runtime.dll") + '"')
+$Rsp.Add('/r:"' + (Join-Path $FrameworkDir "System.Runtime.WindowsRuntime.dll") + '"')
+$Rsp.Add('/r:"' + (Join-Path $FrameworkDir "System.Runtime.InteropServices.WindowsRuntime.dll") + '"')
+
+$WindowsKits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10"
+$UnionMetadata = Join-Path $WindowsKits "UnionMetadata"
+$WindowsWinMd = Join-Path $UnionMetadata "Facade\Windows.WinMD"
+if (-not (Test-Path $WindowsWinMd)) {
+    $WindowsWinMd = Get-ChildItem $UnionMetadata -Filter Windows.winmd -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+if (-not $WindowsWinMd -or -not (Test-Path $WindowsWinMd)) {
+    throw "Windows.winmd tidak ditemukan. Install Windows SDK untuk build Wi-Fi Direct."
+}
+$Rsp.Add('/r:"' + $WindowsWinMd + '"')
+
+$UniversalApiContract = Get-ChildItem (Join-Path $WindowsKits "References") `
+    -Filter Windows.Foundation.UniversalApiContract.winmd -Recurse -ErrorAction SilentlyContinue |
+    Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+if (-not $UniversalApiContract) { throw "Windows.Foundation.UniversalApiContract.winmd tidak ditemukan di Windows SDK." }
+$Rsp.Add('/r:"' + $UniversalApiContract + '"')
+
+$FoundationContract = Get-ChildItem (Join-Path $WindowsKits "References") `
+    -Filter Windows.Foundation.FoundationContract.winmd -Recurse -ErrorAction SilentlyContinue |
+    Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+if (-not $FoundationContract) { throw "Windows.Foundation.FoundationContract.winmd tidak ditemukan di Windows SDK." }
+$Rsp.Add('/r:"' + $FoundationContract + '"')
+
 foreach ($n in $DllPerlu) { $Rsp.Add('/r:"' + (Join-Path $RootDir $n) + '"') }
 $Rsp.Add('"' + $FileCs + '"')
 $RspFile = Join-Path $env:TEMP "dprecorder-csc.rsp"

@@ -62,9 +62,10 @@
       <ul>
         <li><b>Internet:</b> di HP mic buka <b>Setting → Kode PeerJS</b>, masukkan kode kamera, lalu tekan <b>Hubungkan</b>. Atau scan ikon <span class="tag">QR</span> di bar bawah HP kamera.</li>
         <li><b>LAN:</b> kedua perangkat di Wi-Fi yang sama. HP kamera: <b>Mode koneksi → LAN</b> (QR ikut memuat IP:port). HP mic: <b>Mode koneksi → LAN</b>, tunggu pencarian otomatis atau isi IP di <b>Host LAN</b> lalu tekan Hubungkan.</li>
+        <li><b>Wi-Fi Direct:</b> tanpa router dan tanpa internet. HP kamera: <b>Mode koneksi → Wi-Fi Direct</b> (membuat grup P2P langsung; QR ikut memuat IP grup). HP mic: <b>Mode koneksi → Wi-Fi Direct</b>, tersambung otomatis tanpa scan.</li>
         <li><b>Otomatis:</b> utamakan LAN, lalu Internet bila LAN tidak tersedia.</li>
-        <li>Jalur koneksi (WebRTC / TURN / LAN) tampil di label kiri atas dan di tombol <b>Cek Status</b>.</li>
-        <li>Di browser biasa, opsi <b>Otomatis</b> dan <b>LAN</b> dinonaktifkan; keduanya hanya tersedia di APK/Windows shell.</li>
+        <li>Jalur koneksi (WebRTC / TURN / LAN / Wi-Fi Direct) tampil di label kiri atas dan di tombol <b>Cek Status</b>.</li>
+        <li>Di browser biasa, opsi <b>Otomatis</b>, <b>LAN</b>, dan <b>Wi-Fi Direct</b> dinonaktifkan; ketiganya hanya tersedia di APK/Windows shell.</li>
       </ul>
     </section>
 
@@ -103,6 +104,7 @@
         <li>Jangan biarkan layar mati saat merekam; WebView/HP bisa menghentikan kamera.</li>
         <li>Satu kode ruang untuk satu pasangan HP.</li>
         <li>Untuk LAN: matikan AP isolation di router dan izinkan firewall Windows.</li>
+        <li>Untuk Wi-Fi Direct: izinkan lokasi/nearby devices saat diminta; jangan aktifkan hotspot manual agar IP grup tidak tertimpa.</li>
       </ul>
       <div class="note"><b>Catatan:</b> watermark lokasi memakai GPS. Deteksi BTS tidak tersedia di browser.</div>
     </section>

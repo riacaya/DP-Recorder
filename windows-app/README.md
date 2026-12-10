@@ -8,7 +8,8 @@ Cangkang ringan berbasis WebView2 yang memuat
 ```
 powershell -ExecutionPolicy Bypass -File windows-app\build-shell.ps1
 ```
-Butuh .NET Framework 4.x (`csc.exe`) dan WebView2 Runtime (bawaan Windows 11).
+Butuh .NET Framework 4.x (`csc.exe`), WebView2 Runtime (bawaan Windows 11),
+dan Windows SDK (metadata `Windows.winmd` untuk API Wi-Fi Direct).
 Hasil: `windows-app/DualPhoneRecorder.exe`.
 
 ## Paket instalasi ZIP
@@ -40,6 +41,20 @@ windows-app\DualPhoneRecorder.exe http://127.0.0.1:4174/
   *AP isolation*.
 - Saat pertama dijalankan, Windows Firewall mungkin meminta izin untuk
   `DualPhoneRecorder.exe`; izinkan untuk jaringan privat.
+
+## Mode Wi-Fi Direct (P2P tanpa router)
+- Saat halaman kamera memilih **Mode koneksi: Wi-Fi Direct**, shell
+  mempublikasikan grup Wi-Fi Direct (`WiFiDirectAdvertisementPublisher`
+  dengan *autonomous group owner*) dan mengirim IP grup ke halaman lewat
+  event `dplan:p2p-ready` — tanpa router, tanpa internet.
+- Saat halaman mic memilih mode yang sama, shell mencari perangkat yang
+  mengiklankan diri (`WiFiDirectDevice`), menyambung, lalu mengirim IP
+  kamera lewat `dplan:p2p-ready`; halaman mic langsung tersambung ke
+  WebSocket port 8765 di IP tersebut.
+- Transport setelahnya sama dengan mode LAN: signaling WebSocket +
+  WebRTC lokal tanpa STUN/TURN.
+- Metode bridge: `window.DPLan.startWifiDirect("camera"|"mic")` dan
+  `stopWifiDirect()`.
 
 ## Log
 ```

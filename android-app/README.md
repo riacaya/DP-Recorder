@@ -25,6 +25,9 @@ Butuh App Links di root domain. Lihat `app-links/README.md`.
 
 ## Catatan
 - Izin kamera/mikrofon/lokasi diminta saat pertama dibuka.
+- Mode **Wi-Fi Direct** (P2P tanpa router) memakai `WifiP2pManager` di
+  `LanBridge.kt`; izin `NEARBY_WIFI_DEVICES` (Android 13+) dan
+  `ACCESS_FINE_LOCATION` (Android 10–12) diminta saat aplikasi dibuka.
 - Rekaman diunduh lewat WebView. Di WebView Android, unduhan blob bisa
   berbeda dari browser biasa; jika file tidak tersimpan, jalankan halaman
   di Chrome atau tambahkan penanganan unduhan native nanti.

@@ -44,8 +44,9 @@
       ensureRoomCode();
       void startCamera();
       applyAudioSource(camera.settings.audioSource);
-      if (connMode !== "internet") startCameraLan();
-      if (connMode !== "lan") void connectCameraPeer();
+      if (connMode === "p2p") startCameraP2p();
+      else if (connMode !== "internet") startCameraLan();
+      if (connMode !== "lan" && connMode !== "p2p") void connectCameraPeer();
       updateGuide();
     }
   };
@@ -194,13 +195,13 @@
   let connMode = "auto";
   try {
     const saved = localStorage.getItem(CONN_MODE_KEY);
-    if (saved === "auto" || saved === "internet" || saved === "lan") connMode = saved;
+    if (saved === "auto" || saved === "internet" || saved === "lan" || saved === "p2p") connMode = saved;
   } catch (_) {}
 
   const applyConnModeRows = () => {
     const codeRow = $("[data-code-row]");
     const lanRow = $("[data-lan-row]");
-    if (codeRow) codeRow.hidden = connMode === "lan" && !!lanBridge();
+    if (codeRow) codeRow.hidden = (connMode === "lan" || connMode === "p2p") && !!lanBridge();
     if (lanRow) lanRow.hidden = connMode === "internet" || !lanBridge();
   };
 
@@ -217,6 +218,27 @@
   const settle = (result) => {
     if (result && typeof result.catch === "function") result.catch(() => {});
     return result;
+  };
+
+  // Wi-Fi Direct native hanya ada di shell terbaru (APK/Windows).
+  const wifiDirectAvailable = () => {
+    const bridge = lanBridge();
+    return !!bridge && typeof bridge.startWifiDirect === "function";
+  };
+
+  const startWifiDirectNative = (role) => {
+    if (!wifiDirectAvailable()) return false;
+    try {
+      const result = lanBridge().startWifiDirect(role);
+      if (result && typeof result.catch === "function") result.catch(() => {});
+      return result !== false && result !== "false";
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const stopWifiDirectNative = () => {
+    try { settle(lanBridge()?.stopWifiDirect?.()); } catch (_) {}
   };
 
   const lanSend = (message) => {
@@ -240,7 +262,7 @@
       const state = pc.connectionState;
       lan.connected = state === "connected";
       if (state === "connected") {
-        setPathLabel(activeView === "camera" ? "[data-cam-path]" : "[data-mic-path]", "LAN");
+        setPathLabel(activeView === "camera" ? "[data-cam-path]" : "[data-mic-path]", connMode === "p2p" ? "Wi-Fi Direct" : "LAN");
         if (activeView === "mic") {
           clearTimeout(peerFallbackTimer);
           if (connMode === "auto" && micPeer) stopMicPeer();
@@ -275,7 +297,7 @@
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
     lanSend({ type: "offer", sdp: pc.localDescription });
-    setPathLabel("[data-mic-path]", "LAN");
+    setPathLabel("[data-mic-path]", connMode === "p2p" ? "Wi-Fi Direct" : "LAN");
     setMicConnection("searching");
     setMicLog("LAN: menunggu jawaban kamera…");
   };
@@ -293,9 +315,24 @@
     try { settle(bridge.discover()); } catch (_) {}
   };
 
+  // Mode Wi-Fi Direct: mic mencari kamera lewat P2P lalu tersambung langsung
+  // ke IP grupnya (tanpa router, tanpa scan QR).
+  const startMicP2p = () => {
+    if (lan.open || micConnected) return;
+    if (!wifiDirectAvailable()) {
+      setMicLog("Mode Wi-Fi Direct butuh shell native terbaru (APK/Windows).");
+      return;
+    }
+    setMicConnection("searching");
+    setMicLog("Wi-Fi Direct: mencari kamera secara langsung…");
+    if (!startWifiDirectNative("mic")) setMicLog("Wi-Fi Direct tidak didukung perangkat ini.");
+  };
+
   const startCameraLan = () => {
     const bridge = lanBridge();
     if (!bridge) { setCameraLog("Mode LAN hanya tersedia di APK."); return; }
+    // Keluar dari mode Wi-Fi Direct: grup P2P dibongkar, transport kembali LAN biasa.
+    stopWifiDirectNative();
     try {
       Promise.resolve(bridge.startServer()).then((raw) => {
         const info = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -309,7 +346,21 @@
     } catch (_) {}
   };
 
+  // Mode Wi-Fi Direct: kamera membuat grup P2P (tanpa router), lalu transport
+  // tetap jalur LAN (WS :8765 + WebRTC lokal) di atas IP grup tersebut.
+  const startCameraP2p = () => {
+    if (!wifiDirectAvailable()) {
+      setCameraLog("Mode Wi-Fi Direct butuh shell native terbaru (APK/Windows).");
+      return;
+    }
+    setCameraLog("Wi-Fi Direct: membuat grup langsung tanpa router…");
+    startCameraLan(); // WS server siap lebih dulu; IP diperbarui saat grup jadi.
+    if (!startWifiDirectNative("camera")) setCameraLog("Wi-Fi Direct tidak didukung perangkat ini.");
+  };
+
   const stopLan = () => {
+    clearTimeout(p2pRetryTimer);
+    stopWifiDirectNative();
     try { settle(lanBridge()?.stop?.()); } catch (_) {}
     lan.open = false;
     lan.address = "";
@@ -319,6 +370,7 @@
 
   // Otomatis: utamakan LAN, lalu Internet bila LAN tidak tersedia.
   let peerFallbackTimer = 0;
+  let p2pRetryTimer = 0;
   const schedulePeerFallback = () => {
     clearTimeout(peerFallbackTimer);
     if (connMode !== "auto" || !lanBridge()) return;
@@ -330,6 +382,8 @@
   const startMicConnection = () => {
     if (connMode === "lan") {
       startMicLanDiscovery();
+    } else if (connMode === "p2p") {
+      startMicP2p();
     } else if (connMode === "auto" && lanBridge()) {
       startMicLanDiscovery();
       schedulePeerFallback();
@@ -403,19 +457,59 @@
       setMicConnection("offline");
       setMicRecordUi(false, false);
       // Coba temukan ulang: IP/port kamera bisa berubah.
-      if ((connMode === "lan" || connMode === "auto") && !micConnected) {
-        setTimeout(() => { if (!lan.open && activeView === "mic" && !micConnected) startMicLanDiscovery(); }, 2500);
+      if ((connMode === "lan" || connMode === "auto" || connMode === "p2p") && !micConnected) {
+        setTimeout(() => {
+          if (lan.open || activeView !== "mic" || micConnected) return;
+          if (connMode === "p2p") startMicP2p();
+          else startMicLanDiscovery();
+        }, 2500);
       }
     }
     if (activeView === "camera") setCameraMicConnected(false);
+  });
+
+  // Wi-Fi Direct: IP grup P2P dari shell native (tanpa router).
+  window.addEventListener("dplan:p2p-ready", (event) => {
+    const detail = event.detail || {};
+    const role = detail.role || "";
+    const ip = String(detail.screenIp || detail.host || detail.ip || "").trim();
+    if (!ip || connMode !== "p2p") return;
+    if (role === "camera" && activeView === "camera") {
+      lan.address = ip;
+      lan.port = Number(detail.port) || 8765;
+      renderRoomUi();
+      setCameraLog(`Wi-Fi Direct siap: ${lan.address}:${lan.port} — tunjukkan QR ke HP mic.`);
+    } else if (role === "mic" && activeView === "mic") {
+      if (lan.open) return;
+      setMicConnection("searching");
+      setMicLog(`Wi-Fi Direct: menyambung ke ${ip}:8765…`);
+      try { settle(lanBridge()?.connect(ip, Number(detail.port) || 8765)); } catch (_) {}
+    }
+  });
+
+  window.addEventListener("dplan:p2p-error", (event) => {
+    if (connMode !== "p2p") return;
+    const detail = event.detail || {};
+    const reason = detail.reason || detail.message || "tidak tersedia";
+    if (activeView === "camera") {
+      setCameraLog(`Wi-Fi Direct gagal: ${reason}. Coba mode Otomatis/Internet.`);
+    } else if (activeView === "mic" && !lan.open && !micConnected) {
+      setMicLog(`Wi-Fi Direct gagal (${reason}); mencari lagi…`);
+      clearTimeout(p2pRetryTimer);
+      p2pRetryTimer = setTimeout(() => {
+        if (connMode === "p2p" && activeView === "mic" && !lan.open && !micConnected) startMicP2p();
+      }, 3000);
+    }
   });
 
   // Terapkan ulang koneksi + QR saat mode diganti.
   const applyConnMode = () => {
     if (activeView === "camera") {
       if (recordSession) stopRecording();
-      if (connMode === "internet") stopLan(); else startCameraLan();
-      if (connMode === "lan") {
+      if (connMode === "internet") stopLan();
+      else if (connMode === "p2p") startCameraP2p();
+      else startCameraLan();
+      if (connMode === "lan" || connMode === "p2p") {
         stopCameraPeer();
       } else if (!cameraPeer) {
         void connectCameraPeer();
@@ -426,6 +520,9 @@
       if (connMode === "lan") {
         stopMicPeer();
         startMicLanDiscovery();
+      } else if (connMode === "p2p") {
+        stopMicPeer();
+        startMicP2p();
       } else {
         if (!micPeer) { stopMicPeer(); startMicConnection(); }
       }
@@ -439,11 +536,17 @@
     });
   });
   if (!lanBridge()) {
-    $$('[data-conn-mode] button[data-value="lan"], [data-conn-mode] button[data-value="auto"]').forEach((button) => {
+    $$('[data-conn-mode] button[data-value="lan"], [data-conn-mode] button[data-value="auto"], [data-conn-mode] button[data-value="p2p"]').forEach((button) => {
       button.disabled = true;
       button.title = "Hanya tersedia di APK";
     });
     if (connMode !== "internet") saveConnMode("internet");
+  } else if (!wifiDirectAvailable()) {
+    $$('[data-conn-mode] button[data-value="p2p"]').forEach((button) => {
+      button.disabled = true;
+      button.title = "Butuh shell native terbaru (APK/Windows)";
+    });
+    if (connMode === "p2p") saveConnMode("auto");
   }
   $$("[data-conn-mode] button").forEach((button) => {
     button.classList.toggle("is-active", button.dataset.value === connMode);
@@ -2220,7 +2323,7 @@
         if (code) {
           stopScan();
           const target = parseLanTarget(raw);
-          if (target) saveConnMode("lan");
+          if (target && connMode !== "p2p") saveConnMode("lan");
           applyRoomCode(code);
           if (target && lanBridge()) {
             try { settle(lanBridge().connect(target.host, target.port)); } catch (_) {}
@@ -2363,7 +2466,7 @@
       setFields(connRoots.camera, {
         room: room.code || "–",
         peer: room.code ? cameraPeerIdFor(room.code) : "–",
-        mode: connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet"),
+        mode: connMode === "p2p" ? "Wi-Fi Direct" : (connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet")),
         mic: camera.settings.audioSource === "local"
           ? (localMicStream ? "Lokal" : "Lokal (nonaktif)")
           : (remoteAudioStream ? "Terhubung" : "Belum terhubung"),
@@ -2377,7 +2480,7 @@
       setFields(connRoots.mic, {
         peer: micPeer?.id || "–",
         camera: $("[data-mic-conn-text]")?.textContent || "–",
-        mode: connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet"),
+        mode: connMode === "p2p" ? "Wi-Fi Direct" : (connMode === "lan" ? "LAN" : (connMode === "auto" ? "Otomatis" : "Internet")),
         path: $("[data-mic-path]")?.textContent || "–",
         rtp: `${ms(stats.rtt)} · ${ms(stats.jitter)}`,
         stream: `${stats.loss == null ? "–" : stats.loss} · ${stats.bitrate == null ? "–" : `${Math.round(stats.bitrate)} kbps`}`,
