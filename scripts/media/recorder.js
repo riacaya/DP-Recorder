@@ -63,7 +63,7 @@
     if (!guideSheet) return;
     if (open) {
       const frame = $("[data-guide-frame]");
-      if (frame) frame.src = "panduan.html";
+      if (frame) frame.src = "panduan.html?v=" + Date.now();
     }
     guideSheet.classList.toggle("is-open", open);
     guideBackdrop?.classList.toggle("is-open", open);
