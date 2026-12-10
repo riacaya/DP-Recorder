@@ -25,8 +25,10 @@
     html{scrollbar-width:none;-webkit-overflow-scrolling:touch}
     html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}
     @media (min-width:900px){
-      html{scrollbar-width:auto}
-      html::-webkit-scrollbar,body::-webkit-scrollbar{display:initial;width:10px}
+      html{overflow-y:scroll;scrollbar-width:auto}
+      html::-webkit-scrollbar,body::-webkit-scrollbar{display:block;width:10px}
+      html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{background:#6b8296;border-radius:999px}
+      html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:transparent}
     }
     a{color:var(--accent)}
     .guide-top{display:none;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;background:var(--panel-head);border-bottom:1px solid var(--line)}
