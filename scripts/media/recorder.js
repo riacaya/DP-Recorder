@@ -196,11 +196,9 @@
     pendingIce: [], address: "", port: 8765,
     lastSeen: 0, connecting: 0, offerAt: 0, degradedAt: 0,
   };
+  // Selalu mulai dari Otomatis agar perangkat tidak nyangkut beda mode.
   let connMode = "auto";
-  try {
-    const saved = localStorage.getItem(CONN_MODE_KEY);
-    if (saved === "auto" || saved === "internet" || saved === "lan" || saved === "p2p") connMode = saved;
-  } catch (_) {}
+  try { localStorage.removeItem(CONN_MODE_KEY); } catch (_) {}
 
   const applyConnModeRows = () => {
     const codeRow = $("[data-code-row]");
@@ -211,7 +209,8 @@
 
   const saveConnMode = (mode) => {
     connMode = mode;
-    try { localStorage.setItem(CONN_MODE_KEY, mode); } catch (_) {}
+    // Jangan simpan: selalu kembali ke Otomatis saat app dibuka.
+    try { localStorage.removeItem(CONN_MODE_KEY); } catch (_) {}
     $$("[data-conn-mode] button").forEach((button) => {
       button.classList.toggle("is-active", button.dataset.value === mode);
     });
