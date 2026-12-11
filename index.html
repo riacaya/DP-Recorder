@@ -205,8 +205,8 @@
     .room-sheet,.guide-sheet{left:50%;right:auto;top:50%;bottom:auto;width:min(340px,calc(100% - 32px));max-height:calc(100dvh - 24px);height:auto;overflow:auto;border-radius:20px;padding:18px;transform:translate(-50%,-46%) scale(.96);opacity:0;box-shadow:0 20px 60px #000c;transition:transform .24s ease,opacity .24s ease,visibility 0s .24s}
     .room-sheet.is-open,.guide-sheet.is-open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible;transition:transform .24s ease,opacity .24s ease}
     .room-sheet .sheet-head,.guide-sheet .sheet-head{position:static;margin:0 -18px 10px;padding:12px 18px}
-    .guide-sheet{width:min(420px,calc(100% - 24px));height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);padding:0;overflow:hidden}
-    .guide-sheet .sheet-head{margin:0}
+    .guide-sheet{width:min(420px,calc(100% - 24px));height:calc(100dvh - 28px - env(safe-area-inset-top));max-height:calc(100dvh - 28px - env(safe-area-inset-top));padding:0;overflow:hidden}
+    .guide-sheet .sheet-head{margin:0;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
     .guide-frame{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--panel-bg);overflow:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
     .guide-frame::-webkit-scrollbar{display:none}
     .sheet-head h2{display:flex;align-items:center;gap:8px}
