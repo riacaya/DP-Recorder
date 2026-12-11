@@ -444,23 +444,47 @@
     resetLan();
   };
 
-  // Otomatis: utamakan LAN, lalu Internet bila LAN tidak tersedia.
+  // Otomatis: utamakan Wi-Fi Direct, lalu LAN, lalu Internet.
   let peerFallbackTimer = 0;
   let p2pRetryTimer = 0;
+  let autoStage = "";
   const schedulePeerFallback = () => {
     clearTimeout(peerFallbackTimer);
-    if (connMode !== "auto" || !lanBridge()) return;
-    peerFallbackTimer = setTimeout(() => {
-      if (!lan.connected && !micConnected) void connectMicPeer();
-    }, 8000);
+    if (connMode !== "auto") return;
+    // Tahap 1: Wi-Fi Direct -> LAN
+    if (autoStage === "p2p" && lanBridge()) {
+      peerFallbackTimer = setTimeout(() => {
+        if (connMode !== "auto" || lan.connected || micConnected) return;
+        autoStage = "lan";
+        stopWifiDirectNative();
+        startMicLanDiscovery();
+        schedulePeerFallback();
+      }, 10000);
+      return;
+    }
+    // Tahap 2: LAN -> Internet
+    if (autoStage === "lan") {
+      peerFallbackTimer = setTimeout(() => {
+        if (connMode !== "auto" || lan.connected || micConnected) return;
+        autoStage = "internet";
+        void connectMicPeer();
+      }, 8000);
+    }
   };
 
   const startMicConnection = () => {
+    clearTimeout(peerFallbackTimer);
+    autoStage = "";
     if (connMode === "lan") {
       startMicLanDiscovery();
     } else if (connMode === "p2p") {
       startMicP2p();
+    } else if (connMode === "auto" && wifiDirectAvailable()) {
+      autoStage = "p2p";
+      startMicP2p();
+      schedulePeerFallback();
     } else if (connMode === "auto" && lanBridge()) {
+      autoStage = "lan";
       startMicLanDiscovery();
       schedulePeerFallback();
     } else {
@@ -560,7 +584,7 @@
     const detail = event.detail || {};
     const role = detail.role || "";
     const ip = String(detail.screenIp || detail.host || detail.ip || "").trim();
-    if (!ip || connMode !== "p2p") return;
+    if (!ip || !(connMode === "p2p" || (connMode === "auto" && autoStage === "p2p"))) return;
     if (role === "camera" && activeView === "camera") {
       lan.address = ip;
       lan.port = Number(detail.port) || 8765;
@@ -577,7 +601,7 @@
   });
 
   window.addEventListener("dplan:p2p-error", (event) => {
-    if (connMode !== "p2p") return;
+    if (!(connMode === "p2p" || (connMode === "auto" && autoStage === "p2p"))) return;
     const detail = event.detail || {};
     const reason = detail.reason || detail.message || "tidak tersedia";
     if (activeView === "camera") {
@@ -587,7 +611,7 @@
       setMicLog(`Wi-Fi Direct gagal (${reason}); mencari lagi…`);
       clearTimeout(p2pRetryTimer);
       p2pRetryTimer = setTimeout(() => {
-        if (connMode === "p2p" && activeView === "mic" && !lan.open && !micConnected) startMicP2p();
+        if ((connMode === "p2p" || (connMode === "auto" && autoStage === "p2p")) && activeView === "mic" && !lan.open && !micConnected) startMicP2p();
       }, 3000);
     }
   });
