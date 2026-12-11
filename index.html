@@ -276,11 +276,11 @@
     .qr-actions button.primary{background:var(--accent);border-color:var(--accent);color:#04121f;font-weight:750}
 
     /* ---------- Scan QR ---------- */
-    .scan-overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;background:#000}
-    .scan-overlay video{flex:1;min-height:0;width:100%;object-fit:cover}
-    .scan-frame{position:absolute;left:50%;top:50%;width:min(62vw,260px);aspect-ratio:1;transform:translate(-50%,-56%);border:2px solid rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
-    .scan-overlay p{position:absolute;left:16px;right:16px;bottom:96px;margin:0;color:#fff;text-align:center;font-size:12.5px;line-height:1.5;text-shadow:0 1px 3px #000}
-    .scan-close{position:absolute;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:11px 22px;border-radius:999px;background:#fff;color:#111;font-weight:700;font-size:13px}
+    .scan-overlay{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.62)}
+    .scan-card{width:min(420px,calc(100% - 8px));max-height:calc(100% - 8px);overflow:auto;border-radius:20px;background:var(--surface);box-shadow:0 20px 60px #000c}
+    .scan-card .sheet-head{position:static;margin:0;padding:12px 18px}
+    .scan-video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#000}
+    .scan-hint{margin:0;padding:14px 16px;color:var(--muted);font-size:12.5px;line-height:1.5;text-align:center}
 
     @keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
     @keyframes orb-pulse{0%{transform:scale(.96);opacity:.8}70%{transform:scale(1.12);opacity:0}100%{transform:scale(1.12);opacity:0}}
@@ -567,10 +567,15 @@
         <div class="seg-row"><span class="seg-label">Kendali rekam</span><strong class="mic-meta"><span data-field="control">–</span></strong></div>
       </div>
       <div class="scan-overlay hidden" data-scan-overlay>
-        <video data-scan-video autoplay muted playsinline></video>
-        <div class="scan-frame" aria-hidden="true"></div>
-        <p data-scan-text>Arahkan ke QR code di HP kamera…</p>
-        <button class="scan-close" data-scan-close type="button">Tutup</button>
+        <div class="scan-card">
+          <div class="sheet-head">
+            <svg class="sheet-head-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v4h2V5h4V3H5a2 2 0 0 0-2 2Zm2 10H3v4a2 2 0 0 0 2 2h4v-2H5v-4Zm14 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4Zm0-16h-4v2h4v4h2V5a2 2 0 0 0-2-2ZM8 8v8h8V8H8Z"/></svg>
+            <h2>Scan QR</h2>
+            <button class="sheet-close" data-scan-close type="button" aria-label="Tutup">x</button>
+          </div>
+          <video class="scan-video" data-scan-video autoplay muted playsinline></video>
+          <p class="scan-hint" data-scan-text>Arahkan kamera ke QR code di HP kamera.</p>
+        </div>
       </div>
     </section>
 
